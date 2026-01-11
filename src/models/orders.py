@@ -7,7 +7,7 @@ from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
     from models.products import ProductItem
-    from application.src.auth.models import UserProfile
+    from src.auth.models import UserProfile
 
 
 # OrderLine
@@ -22,7 +22,7 @@ class OrderLine(OrderLineBase, table=True):
     product_item_id: uuid.UUID | None = Field(foreign_key="product_items.id")
     order_id: uuid.UUID | None = Field(foreign_key="orders.id")
 
-    product_item: "ProductItem" = Relationship(back_populates="order_lines")
+    product_item: "ProductItem" = Relationship()
     order: "Order" = Relationship(back_populates="order_lines")
 
 
@@ -274,7 +274,7 @@ class Region(RegionBase, table=True):
     country_id: uuid.UUID | None = Field(foreign_key="countries.id")
 
     country: "Country" = Relationship(back_populates="regions")
-    delivery_provider_links: list["DeliveryProvider"] = Relationship(
+    delivery_provider_links: list["DeliveryProviderRegion"] = Relationship(
         back_populates="region"
     )
 
@@ -320,7 +320,9 @@ class DeliveryProvider(DeliveryProviderBase, table=True):
     __tablename__ = "delivery_providers"
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
-    country_links: list["Country"] = Relationship(back_populates="delivery_provider")
+    country_links: list["DeliveryProviderCountry"] = Relationship(
+        back_populates="delivery_provider"
+    )
     region_links: list["DeliveryProviderRegion"] = Relationship(
         back_populates="delivery_provider"
     )
@@ -378,10 +380,10 @@ class Country(CountryBase, table=True):
     __tablename__ = "countries"
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
-    delivery_provider_links: list["DeliveryProvider"] = Relationship(
+    delivery_provider_links: list["DeliveryProviderCountry"] = Relationship(
         back_populates="country"
     )
-    payment_provider_links: list["PaymentProvider"] = Relationship(
+    payment_provider_links: list["PaymentProviderCountry"] = Relationship(
         back_populates="country"
     )
     regions: list["Region"] = Relationship(back_populates="country")

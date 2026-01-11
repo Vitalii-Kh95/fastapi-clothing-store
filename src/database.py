@@ -1,7 +1,7 @@
 from sqlmodel import SQLModel, create_engine
 
-from application.src.auth import models
-from models import orders, products  # noqa
+from src.auth import models  # noqa
+from src.models import orders, products  # noqa
 
 sqlite_file_name = "database.db"
 sqlite_url = f"sqlite:///{sqlite_file_name}"

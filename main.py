@@ -4,7 +4,8 @@ from contextlib import asynccontextmanager
 # import stripe
 from fastapi import FastAPI
 
-from database import create_db_and_tables
+from src.database import create_db_and_tables
+from src.auth.routes import auth_router
 
 # stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
 
@@ -34,7 +35,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 # app.include_router(products.router)
 # app.include_router(prices.router)
-# app.include_router(users.router)
+app.include_router(router=auth_router)
 # app.include_router(subscriptions.router)
 
 

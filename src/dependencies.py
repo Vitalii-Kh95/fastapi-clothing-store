@@ -1,6 +1,6 @@
 from sqlmodel import Session
 
-from database import engine
+from src.database import engine
 
 
 def get_session():

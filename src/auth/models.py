@@ -1,12 +1,13 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 # import stripe
 from sqlmodel import Field, Relationship, SQLModel
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from models.orders import Order
+    from src.models.orders import Order
+    from src.models.products import ProductReview
 
 
 # UserProfileGroup
@@ -16,9 +17,6 @@ class UserProfileGroup(SQLModel, table=True):
     user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
     group_id: uuid.UUID = Field(foreign_key="groups.id")
 
-    user_profile: "UserProfile" = Relationship(back_populates="group_links")
-    group: "Group" = Relationship(back_populates="user_links")
-
 
 # GroupPermission
 class GroupPermission(SQLModel, table=True):
@@ -26,9 +24,6 @@ class GroupPermission(SQLModel, table=True):
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     group_id: uuid.UUID = Field(foreign_key="groups.id")
     permission_id: uuid.UUID = Field(foreign_key="permissions.id")
-
-    group: "Group" = Relationship(back_populates="permission_links")
-    permission: "Permission" = Relationship(back_populates="group_links")
 
 
 # UserProfile
@@ -41,13 +36,16 @@ class UserProfileBase(SQLModel):
 class UserProfile(UserProfileBase, table=True):
     __tablename__ = "user_profiles"
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    sign_up_date: datetime
-    registered_at: datetime
+    sign_up_date: datetime | None = Field(default=None)
+    registered_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     hashed_password: str = Field(exclude=True)
 
     phones: list["UserPhone"] = Relationship(back_populates="user_profile")
-    groups: list["Group"] = Relationship(back_populates="users")
+    groups: list["Group"] = Relationship(
+        back_populates="users", link_model=UserProfileGroup
+    )
     orders: list["Order"] = Relationship(back_populates="user_profile")
+    reviews: list["ProductReview"] = Relationship(back_populates="user_profile")
 
     def __repr__(self):
         return f"UserProfile(id={self.id}, email={self.email}, given_name={self.given_name}, surname={self.surname}, sign_up_date={self.sign_up_date}, registered_at={self.registered_at})"
@@ -71,7 +69,7 @@ class UserProfileUpdate(SQLModel):
 
 class UserProfilePublic(UserProfileBase):
     id: uuid.UUID
-    sign_up_date: datetime
+    sign_up_date: datetime | None
     registered_at: datetime
     hashed_password: str
 
@@ -116,7 +114,12 @@ class Group(GroupBase, table=True):
     __tablename__ = "groups"
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
-    permission_links: list[GroupPermission] = Relationship(back_populates="group")
+    users: list["UserProfile"] = Relationship(
+        back_populates="groups", link_model=UserProfileGroup
+    )
+    permissions: list["Permission"] = Relationship(
+        back_populates="groups", link_model=GroupPermission
+    )
 
 
 class GroupCreate(GroupBase):
@@ -142,7 +145,9 @@ class Permission(PermissionBase, table=True):
     __tablename__ = "permissions"
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
-    group_links: list[Group] = Relationship(back_populates="permission")
+    groups: list["Group"] = Relationship(
+        back_populates="permissions", link_model=GroupPermission
+    )
 
 
 class PermissionCreate(PermissionBase): ...

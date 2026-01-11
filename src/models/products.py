@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, Any
 from sqlmodel import JSON, Column, Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
-    from application.src.auth.models import UserProfile
+    from src.auth.models import UserProfile
 
 
 # Review
@@ -55,6 +55,7 @@ class Product(ProductBase, table=True):
     brand_id: uuid.UUID = Field(foreign_key="brands.id")
 
     product_items: list["ProductItem"] = Relationship(back_populates="product")
+    reviews: list["ProductReview"] = Relationship(back_populates="product")
 
 
 class ProductCreate(ProductBase):
@@ -110,9 +111,10 @@ class ProductCategory(ProductCategoryBase, table=True):
     )
 
     product_categories: list["ProductCategory"] = Relationship(
-        back_populates="parent_category"
+        back_populates="parent_category",
+        sa_relationship_kwargs={"remote_side": "ProductCategory.id"},
     )
-    size_category: "SizeCategory" = Relationship(back_populates="product_categories")
+    size_category: "SizeCategory" = Relationship()
     parent_category: "ProductCategory" = Relationship(
         back_populates="product_categories"
     )
@@ -290,7 +292,7 @@ class SupplyBatch(SupplyBatchBase, table=True):
     quantity_remaining: int
 
     product_item: "ProductItem" = Relationship(back_populates="supply_batches")
-    supplier: "Supplier" = Relationship(back_populates="supply_batches")
+    supplier: "Supplier" = Relationship()
 
 
 class SupplyBatchCreate(SupplyBatchBase):
