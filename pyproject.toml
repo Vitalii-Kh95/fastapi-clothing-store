@@ -11,5 +11,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "alembic>=1.18.0",
     "pytest>=9.0.2",
 ]

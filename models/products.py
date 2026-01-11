@@ -1,9 +1,11 @@
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING, Any
 
 from sqlmodel import JSON, Column, Field, Relationship, SQLModel
 
-from models.users import UserProfile
+if TYPE_CHECKING:
+    from application.src.auth.models import UserProfile
 
 
 # Review
@@ -13,10 +15,11 @@ class ProductReviewBase(SQLModel):
 
 
 class ProductReview(ProductReviewBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
-    user_profile_id: uuid.UUID = Field(foreign_key="user_profile.id")
-    product_id: uuid.UUID = Field(foreign_key="product.id")
+    __tablename__ = "products_reviews"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    created_at: datetime
+    user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
+    product_id: uuid.UUID = Field(foreign_key="products.id")
 
     user_profile: "UserProfile" = Relationship(back_populates="reviews")
     product: "Product" = Relationship(back_populates="reviews")
@@ -45,26 +48,27 @@ class ProductBase(SQLModel):
 
 
 class Product(ProductBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    about: dict = Field(sa_column=Column(JSON), default_factory=dict)
-    product_category: uuid.UUID = Field(foreign_key="product_category.id")
-    brand_id: uuid.UUID = Field(foreign_key="brand.id")
+    __tablename__ = "products"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    about: dict[Any, Any] = Field(sa_column=Column(JSON), default_factory=dict)
+    product_category: uuid.UUID = Field(foreign_key="product_categories.id")
+    brand_id: uuid.UUID = Field(foreign_key="brands.id")
 
     product_items: list["ProductItem"] = Relationship(back_populates="product")
 
 
 class ProductCreate(ProductBase):
-    about: dict
+    about: dict[Any, Any]
 
 
 class ProductUpdate(SQLModel):
     description: str | None = None
-    about: dict | None = None
+    about: dict[Any, Any] | None = None
 
 
 class ProductPublic(ProductBase):
     id: uuid.UUID
-    about: dict
+    about: dict[Any, Any]
 
 
 # Brand
@@ -74,7 +78,8 @@ class BrandBase(SQLModel):
 
 
 class Brand(BrandBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    __tablename__ = "brands"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
 
 class BrandCreate(BrandBase): ...
@@ -97,10 +102,11 @@ class ProductCategoryBase(SQLModel):
 
 
 class ProductCategory(ProductCategoryBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    size_category_id: uuid.UUID = Field(foreign_key="size_category.id")
+    __tablename__ = "product_categories"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    size_category_id: uuid.UUID = Field(foreign_key="size_categories.id")
     parent_category_id: uuid.UUID = Field(
-        foreign_key="product_category.id", nullable=True
+        foreign_key="product_categories.id", nullable=True
     )
 
     product_categories: list["ProductCategory"] = Relationship(
@@ -135,7 +141,8 @@ class SizeCategoryBase(SQLModel):
 
 
 class SizeCategory(SizeCategoryBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    __tablename__ = "size_categories"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
 
 class SizeCategoryUpdate(SQLModel):
@@ -156,8 +163,9 @@ class ProductSizeBase(SQLModel):
 
 
 class ProductSize(ProductSizeBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    size_category_id: uuid.UUID = Field(foreign_key="size_category.id")
+    __tablename__ = "product_sizes"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    size_category_id: uuid.UUID = Field(foreign_key="size_categories.id")
 
     product_items: list["ProductItem"] = Relationship(back_populates="size")
 
@@ -185,7 +193,8 @@ class ProductColorBase(SQLModel):
 
 
 class ProductColor(ProductColorBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    __tablename__ = "product_colors"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
     product_items: list["ProductItem"] = Relationship(back_populates="color")
 
@@ -211,8 +220,9 @@ class ProductImageBase(SQLModel):
 
 
 class ProductImage(ProductImageBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    product_item_id: uuid.UUID = Field(foreign_key="product_item.id")
+    __tablename__ = "product_images"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    product_item_id: uuid.UUID = Field(foreign_key="product_items.id")
 
     product_item: "ProductItem" = Relationship(back_populates="product_images")
 
@@ -238,7 +248,8 @@ class SupplierBase(SQLModel):
 
 
 class Supplier(SupplierBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    __tablename__ = "suppliers"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
 
 
 class SupplierCreate(SupplierBase):
@@ -271,9 +282,10 @@ class SupplyBatchBase(SQLModel):
 
 
 class SupplyBatch(SupplyBatchBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    product_item_id: uuid.UUID = Field(foreign_key="product_item.id")
-    supplier_id: uuid.UUID = Field(foreign_key="supplier.id")
+    __tablename__ = "supply_batches"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    product_item_id: uuid.UUID = Field(foreign_key="product_items.id")
+    supplier_id: uuid.UUID = Field(foreign_key="suppliers.id")
     received_date: datetime
     quantity_remaining: int
 
@@ -308,15 +320,17 @@ class ProductItemBase(SQLModel):
 
 
 class ProductItem(ProductItemBase, table=True):
-    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
-    product_id: uuid.UUID = Field(foreign_key="product.id")
-    color_id: uuid.UUID = Field(foreign_key="product_color.id")
-    size_id: uuid.UUID = Field(foreign_key="product_size.id")
+    __tablename__ = "product_items"
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    product_id: uuid.UUID = Field(foreign_key="products.id")
+    color_id: uuid.UUID = Field(foreign_key="product_colors.id")
+    size_id: uuid.UUID = Field(foreign_key="product_sizes.id")
 
     product_images: list["ProductImage"] = Relationship(back_populates="product_item")
     product: "Product" = Relationship(back_populates="product_items")
     color: "ProductColor" = Relationship(back_populates="product_items")
     size: "ProductSize" = Relationship(back_populates="product_items")
+    supply_batches: list["SupplyBatch"] = Relationship(back_populates="product_item")
 
 
 class ProductItemCreate(ProductItemBase):

@@ -1,5 +1,8 @@
 import abc
 from typing import Any
+import uuid
+from models.products import SupplyBatchCreate, SupplyBatchPublic, SupplyBatch
+from sqlmodel import Session, select
 
 
 class AbstractRepository(abc.ABC):
@@ -12,4 +15,17 @@ class AbstractRepository(abc.ABC):
         raise NotImplementedError
 
 
-class SqlAlchemyRepository(AbstractRepository): ...
+class SqlAlchemyRepository(AbstractRepository):
+    def __init__(self, session: Session):
+        self.session = session
+
+    def add(self, batch: SupplyBatchCreate):
+        self.session.add(batch)
+
+    def get(self, reference: uuid.UUID) -> SupplyBatch:
+        statement = select(SupplyBatch).filter_by(reference=reference)
+        return self.session.exec(statement).one()
+
+    def list(self) -> list[SupplyBatch]:
+        statement = select(SupplyBatch)
+        return list(self.session.exec(statement).all())
