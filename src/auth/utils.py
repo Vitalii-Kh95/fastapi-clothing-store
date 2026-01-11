@@ -28,6 +28,7 @@ def create_jwt_token(
     payload: dict[Any, Any] = {}
     payload["user"] = user_data
     payload["exp"] = datetime.now(timezone.utc) + expiry
+    payload["iat"] = datetime.now(timezone.utc)
     payload["jti"] = str(uuid.uuid4())
     payload["refresh"] = refresh
     token: str = jwt.encode(

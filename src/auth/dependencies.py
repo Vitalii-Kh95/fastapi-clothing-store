@@ -1,11 +1,14 @@
 from typing import Any
+
 from fastapi import HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
 from src.auth.utils import decode_token
+from src.redis import token_in_blocklist, user_in_blocklist
 
 
 class TokenBearer(HTTPBearer):
-    def __init__(self, auto_error=True):
+    def __init__(self, auto_error: bool = True):
         super().__init__(auto_error=auto_error)
 
     async def __call__(self, request: Request) -> HTTPAuthorizationCredentials | None:
@@ -23,10 +26,40 @@ class TokenBearer(HTTPBearer):
 
         if not self.token_valid(token):
             raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN, detail="Invalid or expired token"
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "This token is invalid or expired",
+                    "resolution": "Please get new token",
+                },
             )
 
+        # AM I MESSING UP WITH CONSISTENSY OF MESSAGES SHAPE AGAIN?
+        # I need to come up with a pattern
         token_data = decode_token(token=token)
+
+        if token_data and token_in_blocklist(token_data.get("jti", "")):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "error": "This token is invalid or has been revoked",
+                    "resolution": "Please get new token",
+                },
+            )
+
+        # Check user-based blocklist
+        if token_data:
+            user_id = token_data.get("user", {}).get("user_id")
+            iat = token_data.get("iat")
+
+            if user_id and iat and user_in_blocklist(user_id, int(iat)):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail={
+                        "error": "This token is invalid or has been revoked",
+                        "resolution": "Please get new token",
+                    },
+                )
+
         self.verify_token_data(token_data)
 
         return credentials

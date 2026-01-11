@@ -5,8 +5,9 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
-from src.auth.dependencies import RefreshTokenBearer
+from src.auth.dependencies import AccessTokenBearer, RefreshTokenBearer
 from src.dependencies import get_session
+from src.redis import add_user_to_blocklist
 
 from .models import (
     UserProfile,
@@ -22,6 +23,7 @@ auth_router: APIRouter = APIRouter(
 )
 user_service: UserService = UserService()
 
+access_token_bearer = AccessTokenBearer()
 refresh_token_bearer = RefreshTokenBearer()
 
 
@@ -94,7 +96,7 @@ async def login_user(
 @auth_router.post("/refresh-token", status_code=status.HTTP_200_OK)
 async def refresh_token(
     credentials: Annotated[Any, Depends(refresh_token_bearer)],
-):
+) -> JSONResponse:
     token_details: dict[str, Any] | None = decode_token(credentials.credentials)
 
     if not token_details:
@@ -118,5 +120,20 @@ async def refresh_token(
 
 
 @auth_router.post("/logout", status_code=status.HTTP_200_OK)
-async def logout_users() -> None:
-    pass
+async def logout(
+    credentials: Annotated[Any, Depends(access_token_bearer)],
+) -> JSONResponse:
+    """Revoke all tokens for the user (access and refresh tokens)"""
+    token_details: dict[str, Any] | None = decode_token(credentials.credentials)
+
+    if not token_details:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+        )
+
+    user_id: str = token_details["user"]["user_id"]
+    add_user_to_blocklist(user_id)
+
+    return JSONResponse(
+        status_code=status.HTTP_200_OK, content={"message": "Logout successful"}
+    )
