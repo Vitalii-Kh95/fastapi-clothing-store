@@ -9,5 +9,11 @@ wheels/
 # Virtual environments
 .venv
 
+# env file
+.env
+
+# sqlite database
+database.db
+
 # other
 dbml/
