@@ -1,15 +1,13 @@
-# from passlib.context import CryptContext
+import uuid
+from datetime import datetime, timedelta, timezone
+from typing import Any
 
-# PASSWORD_CONTEXT = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
+import jwt
 from passlib.hash import pbkdf2_sha256
+import logging
+from src.settings import settings
 
-# def generate_passwd_hash(password: str) -> str:
-#     hash = PASSWORD_CONTEXT.hash(password)
-
-#     return hash
-# def verify_password(password: str, hash: str) -> bool:
-#     return PASSWORD_CONTEXT.verify(password, hash)
+ACCESS_TOKEN_EXPIRY = 3600
 
 
 def generate_passwd_hash(password: str) -> str:
@@ -21,13 +19,28 @@ def verify_password(password: str, hash: str) -> bool:
     return pbkdf2_sha256.verify(password, hash)
 
 
-# def generate_passwd_hash(plain_password: str) -> str:
-#     """Hash a password to be stored in the database"""
-#     # Temporary: Just use a dummy hash for now
-#     return "dummy_hash_" + plain_password[:10]
+def create_jwt_token(
+    user_data: dict[Any, Any],
+    expiry: timedelta = timedelta(seconds=ACCESS_TOKEN_EXPIRY),
+    refresh: bool = False,
+) -> str:
+    payload: dict[Any, Any] = {}
+    payload["user"] = user_data
+    payload["exp"] = datetime.now(timezone.utc) + expiry
+    payload["jti"] = str(uuid.uuid4())
+    payload["refresh"] = refresh
+    token: str = jwt.encode(
+        payload=payload, key=settings.JWT_SECRET, algorithm=settings.JWT_ALGORITHM
+    )
+    return token
 
 
-# def verify_password(plain_password: str, hashed_password: str) -> bool:
-#     """Verify a password against its hash"""
-#     # Temporary: Just check if dummy hash matches
-#     return hashed_password == "dummy_hash_" + plain_password[:10]
+def decode_token(token: str) -> str | None:
+    try:
+        token_data = jwt.decode(
+            jwt=token, key=settings.JWT_SECRET, algorith=settings.JWT_ALGORITHM
+        )
+        return token_data
+    except jwt.PyJWTError as e:
+        logging.exception(e)
+        return None

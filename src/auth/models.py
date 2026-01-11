@@ -48,10 +48,10 @@ class UserProfile(UserProfileBase, table=True):
     reviews: list["ProductReview"] = Relationship(back_populates="user_profile")
 
     def __repr__(self):
-        return f"UserProfile(id={self.id}, email={self.email}, given_name={self.given_name}, surname={self.surname}, sign_up_date={self.sign_up_date}, registered_at={self.registered_at})"
+        return f"UserProfile(email={self.email}, given_name={self.given_name}, surname={self.surname}, sign_up_date={self.sign_up_date})"
 
 
-class UserLogin(SQLModel):
+class UserProfileLogin(SQLModel):
     email: str
     password: str
 

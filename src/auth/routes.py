@@ -7,27 +7,13 @@ from sqlmodel import Session
 from src.dependencies import get_session
 
 from .models import (
-    UserLogin,
     UserProfile,
     UserProfileCreate,
+    UserProfileLogin,
     UserProfilePublic,
 )
 from .service import UserService
-from .utils import verify_password
-
-
-# TODO: Implement these utility functions
-def check_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify a password against its hash"""
-    return verify_password(plain_password, hashed_password)
-
-
-def create_access_token(
-    data: dict[str, str | bool], expires: timedelta | None = None
-) -> str:
-    """Create a JWT access token"""
-    raise NotImplementedError("JWT token creation not implemented")
-
+from .utils import create_jwt_token, decode_token, verify_password  # noqa
 
 auth_router: APIRouter = APIRouter(
     prefix="/users", tags=["users"], dependencies=[Depends(get_session)]
@@ -69,25 +55,31 @@ async def get_all_users(
 
 @auth_router.post("/login", status_code=status.HTTP_200_OK)
 async def login_user(
-    user_data: UserLogin, session: Annotated[Session, Depends(get_session)]
+    user_data: UserProfileLogin, session: Annotated[Session, Depends(get_session)]
 ) -> dict[str, str | UserProfile]:
     email: str = user_data.email
     password: str = user_data.password
 
     user: UserProfile | None = user_service.get_user_by_email(email, session)
-
-    if user is not None and check_password(password, user.hashed_password):
-        access_token: str = create_access_token({"user_id": str(user.id)})
-        refresh_token: str = create_access_token(
-            {"user_id": str(user.id), "refresh": "true"},
-            expires=timedelta(days=2),
+    print(str(user))
+    if user is not None and verify_password(password, user.hashed_password):
+        print("VERIFICATION WAS A SUCCESS")
+        _user_data = {
+            "user_id": str(user.id),
+            "email": user.email,
+        }
+        access_token: str = create_jwt_token(user_data=_user_data)
+        refresh_token: str = create_jwt_token(
+            user_data={**_user_data, "role": "to add"},
+            refresh=True,
+            expiry=timedelta(days=2),
         )
 
         return {
             "message": "Login Successful",
             "access_token": access_token,
             "refresh_token": refresh_token,
-            "user": user,
+            "user": user,  # Probably need to change it to hide some fields?
         }
 
     else:
