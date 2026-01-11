@@ -61,9 +61,8 @@ async def login_user(
     password: str = user_data.password
 
     user: UserProfile | None = user_service.get_user_by_email(email, session)
-    print(str(user))
+
     if user is not None and verify_password(password, user.hashed_password):
-        print("VERIFICATION WAS A SUCCESS")
         _user_data = {
             "user_id": str(user.id),
             "email": user.email,
