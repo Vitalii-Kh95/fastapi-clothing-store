@@ -1,9 +1,11 @@
-from datetime import timedelta
-from typing import Annotated
+from datetime import datetime, timedelta, timezone
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
+from src.auth.dependencies import RefreshTokenBearer
 from src.dependencies import get_session
 
 from .models import (
@@ -16,9 +18,11 @@ from .service import UserService
 from .utils import create_jwt_token, decode_token, verify_password  # noqa
 
 auth_router: APIRouter = APIRouter(
-    prefix="/users", tags=["users"], dependencies=[Depends(get_session)]
+    prefix="/auth", tags=["auth"], dependencies=[Depends(get_session)]
 )
 user_service: UserService = UserService()
+
+refresh_token_bearer = RefreshTokenBearer()
 
 
 @auth_router.post(
@@ -87,9 +91,30 @@ async def login_user(
         )
 
 
-@auth_router.post("/refresh_token", status_code=status.HTTP_200_OK)
-async def refresh_token() -> None:
-    pass
+@auth_router.post("/refresh-token", status_code=status.HTTP_200_OK)
+async def refresh_token(
+    credentials: Annotated[Any, Depends(refresh_token_bearer)],
+):
+    token_details: dict[str, Any] | None = decode_token(credentials.credentials)
+
+    if not token_details:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+        )
+
+    expiry_timestamp: str = token_details["exp"]
+
+    if expiry_timestamp and datetime.fromtimestamp(
+        timestamp=float(expiry_timestamp), tz=timezone.utc
+    ) > datetime.now(timezone.utc):
+        new_access_token = create_jwt_token(user_data=token_details["user"])
+        return JSONResponse(
+            status_code=status.HTTP_200_OK,
+            content={"access_token": new_access_token},
+        )
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+    )
 
 
 @auth_router.post("/logout", status_code=status.HTTP_200_OK)

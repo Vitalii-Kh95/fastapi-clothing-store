@@ -1,10 +1,11 @@
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import jwt
 from passlib.hash import pbkdf2_sha256
-import logging
+
 from src.settings import settings
 
 ACCESS_TOKEN_EXPIRY = 3600
@@ -35,10 +36,10 @@ def create_jwt_token(
     return token
 
 
-def decode_token(token: str) -> str | None:
+def decode_token(token: str) -> Any | None:
     try:
         token_data = jwt.decode(
-            jwt=token, key=settings.JWT_SECRET, algorith=settings.JWT_ALGORITHM
+            jwt=token, key=settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
         )
         return token_data
     except jwt.PyJWTError as e:
