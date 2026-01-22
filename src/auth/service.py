@@ -1,6 +1,7 @@
 from sqlmodel import Session, desc, select
 
-from .models import UserProfile, UserProfileCreate
+from .models import UserProfile
+from .schemas import UserProfileCreate
 from .utils import generate_passwd_hash
 
 
@@ -31,4 +32,4 @@ class UserService:
         statement = select(UserProfile).order_by(desc(UserProfile.registered_at))
         result = session.exec(statement)
         users = result.all()
-        return users
+        return list(users)

@@ -3,8 +3,8 @@ from fastapi.testclient import TestClient
 from sqlmodel import Session, SQLModel, create_engine
 from sqlmodel.pool import StaticPool
 
-from application.src.dependencies import get_session
 from main import app
+from src.dependencies import get_session
 
 
 @pytest.fixture(name="session")

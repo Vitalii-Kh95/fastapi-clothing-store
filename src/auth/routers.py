@@ -6,15 +6,11 @@ from fastapi.responses import JSONResponse
 from sqlmodel import Session
 
 from src.auth.dependencies import AccessTokenBearer, RefreshTokenBearer
+from src.auth.redis import add_user_to_blocklist
 from src.dependencies import get_session
-from src.redis import add_user_to_blocklist
 
-from .models import (
-    UserProfile,
-    UserProfileCreate,
-    UserProfileLogin,
-    UserProfilePublic,
-)
+from .models import UserProfile
+from .schemas import UserProfileCreate, UserProfileLogin, UserProfilePublic
 from .service import UserService
 from .utils import create_jwt_token, decode_token, verify_password  # noqa
 

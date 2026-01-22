@@ -4,7 +4,7 @@ from fastapi import HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.auth.utils import decode_token
-from src.redis import token_in_blocklist, user_in_blocklist
+from src.auth.redis import token_in_blocklist, user_in_blocklist
 
 
 class TokenBearer(HTTPBearer):

@@ -1,4 +1,5 @@
 import redis
+
 from src.settings import settings
 
 token_blocklist = redis.StrictRedis(

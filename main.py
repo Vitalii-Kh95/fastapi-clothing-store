@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.database import create_db_and_tables
-from src.auth.routes import auth_router
+from src.auth.routers import auth_router
 from src.dummy.routes import dummy_router
 
 # stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
