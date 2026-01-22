@@ -4,20 +4,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import jwt
-from passlib.hash import pbkdf2_sha256
 
 from src.settings import settings
 
 ACCESS_TOKEN_EXPIRY = 3600
-
-
-def generate_passwd_hash(password: str) -> str:
-    hash = pbkdf2_sha256.hash(password)
-    return hash
-
-
-def verify_password(password: str, hash: str) -> bool:
-    return pbkdf2_sha256.verify(password, hash)
 
 
 def create_jwt_token(

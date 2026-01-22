@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, status
 from sqlmodel import Session
 
-from src.auth.dependencies import AccessTokenBearer, RefreshTokenBearer
+from src.auth.app.dependencies import AccessTokenBearer, RefreshTokenBearer
 from src.dependencies import get_session
 
 token_bearer = AccessTokenBearer()

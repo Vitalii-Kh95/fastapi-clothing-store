@@ -1,8 +1,17 @@
+from passlib.hash import pbkdf2_sha256
 from sqlmodel import Session, desc, select
 
+from .app.schemas import UserProfileCreate
 from .models import UserProfile
-from .schemas import UserProfileCreate
-from .utils import generate_passwd_hash
+
+
+def generate_passwd_hash(password: str) -> str:
+    hash = pbkdf2_sha256.hash(password)
+    return hash
+
+
+def verify_password(password: str, hash: str) -> bool:
+    return pbkdf2_sha256.verify(password, hash)
 
 
 class UserService:

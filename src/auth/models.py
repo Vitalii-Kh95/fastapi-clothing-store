@@ -5,27 +5,16 @@ from typing import TYPE_CHECKING
 # import stripe
 from sqlmodel import Field, Relationship, SQLModel
 
-from src.auth.schemas import GroupBase, PermissionBase, UserPhoneBase, UserProfileBase
+from src.auth.app.schemas import (
+    GroupBase,
+    PermissionBase,
+    UserPhoneBase,
+    UserProfileBase,
+)
 
 if TYPE_CHECKING:
     from src.models.orders import Order
     from src.models.products import ProductReview
-
-
-# UserProfileGroup
-class UserProfileGroup(SQLModel, table=True):
-    __tablename__ = "user_profiles_groups"  # type: ignore
-    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
-    group_id: uuid.UUID = Field(foreign_key="groups.id")
-
-
-# GroupPermission
-class GroupPermission(SQLModel, table=True):
-    __tablename__ = "groups_permissions"  # type: ignore
-    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    group_id: uuid.UUID = Field(foreign_key="groups.id")
-    permission_id: uuid.UUID = Field(foreign_key="permissions.id")
 
 
 # UserProfile
@@ -78,3 +67,19 @@ class Permission(PermissionBase, table=True):
     groups: list["Group"] = Relationship(
         back_populates="permissions", link_model=GroupPermission
     )
+
+
+# UserProfileGroup
+class UserProfileGroup(SQLModel, table=True):
+    __tablename__ = "user_profiles_groups"  # type: ignore
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
+    group_id: uuid.UUID = Field(foreign_key="groups.id")
+
+
+# GroupPermission
+class GroupPermission(SQLModel, table=True):
+    __tablename__ = "groups_permissions"  # type: ignore
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    group_id: uuid.UUID = Field(foreign_key="groups.id")
+    permission_id: uuid.UUID = Field(foreign_key="permissions.id")
