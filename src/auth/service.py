@@ -10,10 +10,6 @@ def generate_passwd_hash(password: str) -> str:
     return hash
 
 
-def verify_password(password: str, hash: str) -> bool:
-    return pbkdf2_sha256.verify(password, hash)
-
-
 class UserService:
     def get_user_by_email(self, email: str, session: Session) -> UserProfile | None:
         statement = select(UserProfile).where(UserProfile.email == email)

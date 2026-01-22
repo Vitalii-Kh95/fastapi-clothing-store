@@ -3,6 +3,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
+from passlib.hash import pbkdf2_sha256
 from sqlmodel import Session
 
 from src.auth.app.dependencies import AccessTokenBearer, RefreshTokenBearer
@@ -10,9 +11,14 @@ from src.auth.redis import add_user_to_blocklist
 from src.dependencies import get_session
 
 from ..models import UserProfile
-from .schemas import UserProfileCreate, UserProfileLogin, UserProfilePublic
 from ..service import UserService
-from ..utils import create_jwt_token, decode_token, verify_password  # noqa
+from ..utils.jwt import create_jwt_token, decode_token
+from .schemas import UserProfileCreate, UserProfileLogin, UserProfilePublic
+
+
+def verify_password(password: str, hash: str) -> bool:
+    return pbkdf2_sha256.verify(password, hash)
+
 
 auth_router: APIRouter = APIRouter(
     prefix="/auth", tags=["auth"], dependencies=[Depends(get_session)]

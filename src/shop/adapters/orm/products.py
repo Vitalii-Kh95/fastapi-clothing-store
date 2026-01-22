@@ -1,353 +1,203 @@
-# import uuid
-# from datetime import datetime
-# from typing import TYPE_CHECKING, Any
-
-# from sqlmodel import JSON, Column, Field, Relationship, SQLModel
-
-# if TYPE_CHECKING:
-#     from src.auth.models import UserProfile
-
-
-# # Review
-# class ProductReviewBase(SQLModel):
-#     rating: int
-#     text: str
-
-
-# class ProductReview(ProductReviewBase, table=True):
-#     __tablename__ = "products_reviews"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     created_at: datetime
-#     user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
-#     product_id: uuid.UUID = Field(foreign_key="products.id")
-
-#     user_profile: "UserProfile" = Relationship(back_populates="reviews")
-#     product: "Product" = Relationship(back_populates="reviews")
-
-
-# class ProductReviewUpdate(SQLModel):
-#     rating: int | None = None
-#     text: str | None = None
-
-
-# class ProductReviewCreate(ProductReviewBase):
-#     user_profile_id: uuid.UUID
-#     product_id: uuid.UUID
-
-
-# class ProductReviewPublic(ProductReviewBase):
-#     id: uuid.UUID
-#     created_at: datetime
-#     user_profile_id: uuid.UUID
-#     product_id: uuid.UUID
-
-
-# # Product
-# class ProductBase(SQLModel):
-#     description: str
-
-
-# class Product(ProductBase, table=True):
-#     __tablename__ = "products"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     about: dict[Any, Any] = Field(sa_column=Column(JSON), default_factory=dict)
-#     product_category: uuid.UUID = Field(foreign_key="product_categories.id")
-#     brand_id: uuid.UUID = Field(foreign_key="brands.id")
-
-#     product_items: list["ProductItem"] = Relationship(back_populates="product")
-#     reviews: list["ProductReview"] = Relationship(back_populates="product")
-
-
-# class ProductCreate(ProductBase):
-#     about: dict[Any, Any]
-
-
-# class ProductUpdate(SQLModel):
-#     description: str | None = None
-#     about: dict[Any, Any] | None = None
-
-
-# class ProductPublic(ProductBase):
-#     id: uuid.UUID
-#     about: dict[Any, Any]
-
-
-# # Brand
-# class BrandBase(SQLModel):
-#     name: str
-#     description: str
-
-
-# class Brand(BrandBase, table=True):
-#     __tablename__ = "brands"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-
-
-# class BrandCreate(BrandBase): ...
-
-
-# class BrandUpdate(SQLModel):
-#     name: str | None = None
-#     description: str | None = None
-
-
-# class BrandPublic(BrandBase):
-#     id: uuid.UUID
-
-
-# # ProductCategory
-# class ProductCategoryBase(SQLModel):
-#     category_name: str
-#     category_image: str
-#     category_description: str
-
-
-# class ProductCategory(ProductCategoryBase, table=True):
-#     __tablename__ = "product_categories"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     size_category_id: uuid.UUID = Field(foreign_key="size_categories.id")
-#     parent_category_id: uuid.UUID = Field(
-#         foreign_key="product_categories.id", nullable=True
-#     )
-
-#     product_categories: list["ProductCategory"] = Relationship(
-#         back_populates="parent_category",
-#         sa_relationship_kwargs={"remote_side": "ProductCategory.id"},
-#     )
-#     size_category: "SizeCategory" = Relationship()
-#     parent_category: "ProductCategory" = Relationship(
-#         back_populates="product_categories"
-#     )
-
-
-# class ProductCategoryUpdate(SQLModel):
-#     category_name: str | None = None
-#     category_image: str | None = None
-#     category_description: str | None = None
-#     size_category_id: uuid.UUID | None = None
-#     parent_category_id: uuid.UUID | None = None
-
-
-# class ProductCategoryCreate(ProductCategoryBase):
-#     size_category_id: uuid.UUID
-#     parent_category_id: uuid.UUID | None = None
-
-
-# class ProductCategoryPublic(ProductCategoryBase):
-#     id: uuid.UUID
-
-
-# # SizeCategory
-# class SizeCategoryBase(SQLModel):
-#     name: str
-
-
-# class SizeCategory(SizeCategoryBase, table=True):
-#     __tablename__ = "size_categories"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-
-
-# class SizeCategoryUpdate(SQLModel):
-#     name: str | None = None
-
-
-# class SizeCategoryCreate(SizeCategoryBase): ...
-
-
-# class SizeCategoryPublic(SizeCategoryBase):
-#     id: uuid.UUID
-
-
-# # ProductSize
-# class ProductSizeBase(SQLModel):
-#     size_name: str
-#     sort_order: int
-
-
-# class ProductSize(ProductSizeBase, table=True):
-#     __tablename__ = "product_sizes"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     size_category_id: uuid.UUID = Field(foreign_key="size_categories.id")
-
-#     product_items: list["ProductItem"] = Relationship(back_populates="size")
-
-
-# class ProductSizeCreate(ProductSizeBase):
-#     size_category_id: uuid.UUID
-
-
-# class ProductSizeUpdate(SQLModel):
-#     size_name: str | None = None
-#     sort_order: int | None = None
-#     size_category_id: uuid.UUID | None = None
-
-
-# class ProductSizePublic(ProductSizeBase):
-#     id: uuid.UUID
-#     size_category_id: uuid.UUID
-
-
-# # ProductColor
-# class ProductColorBase(SQLModel):
-#     color_name: str
-#     color_code: str
-#     sort_order: int
-
-
-# class ProductColor(ProductColorBase, table=True):
-#     __tablename__ = "product_colors"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-
-#     product_items: list["ProductItem"] = Relationship(back_populates="color")
-
-
-# class ProductColorCreate(ProductColorBase):
-#     pass
-
-
-# class ProductColorUpdate(SQLModel):
-#     color_name: str | None = None
-#     color_code: str | None = None
-#     sort_order: int | None = None
-
-
-# class ProductColorPublic(ProductColorBase):
-#     id: uuid.UUID
-
-
-# # ProductImage
-# class ProductImageBase(SQLModel):
-#     image_path: str
-#     sort_order: int
-
-
-# class ProductImage(ProductImageBase, table=True):
-#     __tablename__ = "product_images"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     product_item_id: uuid.UUID = Field(foreign_key="product_items.id")
-
-#     product_item: "ProductItem" = Relationship(back_populates="product_images")
-
-
-# class ProductImageCreate(ProductImageBase):
-#     product_item_id: uuid.UUID
-
-
-# class ProductImageUpdate(SQLModel):
-#     image_path: str | None = None
-#     sort_order: int | None = None
-#     product_item_id: uuid.UUID | None = None
-
-
-# class ProductImagePublic(ProductImageBase):
-#     id: uuid.UUID
-#     product_item_id: uuid.UUID
-
-
-# # Supplier
-# class SupplierBase(SQLModel):
-#     name: str
-
-
-# class Supplier(SupplierBase, table=True):
-#     __tablename__ = "suppliers"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-
-
-# class SupplierCreate(SupplierBase):
-#     pass
-
-
-# class SupplierUpdate(SQLModel):
-#     name: str | None = None
-
-
-# class SupplierPublic(SupplierBase):
-#     id: uuid.UUID
-
-
-# # Table supply_batches {
-# #   id uuid [pk]
-# #   product_item_id uuid [ref: > product_items.id]
-# #   supplier_id uuid [ref: > suppliers.id]
-# #   received_date datetime
-# #   quantity_received int
-# #   quantity_remaining int
-# #   cost_per_unit int
-# # }
-
-
-# # SupplyBatch
-# class SupplyBatchBase(SQLModel):
-#     quantity_received: int
-#     cost_per_unit: int
-
-
-# class SupplyBatch(SupplyBatchBase, table=True):
-#     __tablename__ = "supply_batches"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     product_item_id: uuid.UUID = Field(foreign_key="product_items.id")
-#     supplier_id: uuid.UUID = Field(foreign_key="suppliers.id")
-#     received_date: datetime
-#     quantity_remaining: int
-
-#     product_item: "ProductItem" = Relationship(back_populates="supply_batches")
-#     supplier: "Supplier" = Relationship()
-
-
-# class SupplyBatchCreate(SupplyBatchBase):
-#     product_item_id: uuid.UUID
-#     supplier_id: uuid.UUID
-
-
-# class SupplyBatchUpdate(SQLModel):
-#     quantity_received: int | None = None
-#     quantity_remaining: int | None = None
-#     cost_per_unit: int | None = None
-
-
-# class SupplyBatchPublic(SupplyBatchBase):
-#     id: uuid.UUID
-#     received_date: datetime
-#     product_item_id: uuid.UUID
-#     supplier_id: uuid.UUID
-#     quantity_remaining: int
-
-
-# # ProductItem
-# class ProductItemBase(SQLModel):
-#     sale_price: int
-#     in_stock: int
-#     sku: str
-
-
-# class ProductItem(ProductItemBase, table=True):
-#     __tablename__ = "product_items"
-#     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-#     product_id: uuid.UUID = Field(foreign_key="products.id")
-#     color_id: uuid.UUID = Field(foreign_key="product_colors.id")
-#     size_id: uuid.UUID = Field(foreign_key="product_sizes.id")
-
-#     product_images: list["ProductImage"] = Relationship(back_populates="product_item")
-#     product: "Product" = Relationship(back_populates="product_items")
-#     color: "ProductColor" = Relationship(back_populates="product_items")
-#     size: "ProductSize" = Relationship(back_populates="product_items")
-#     supply_batches: list["SupplyBatch"] = Relationship(back_populates="product_item")
-
-
-# class ProductItemCreate(ProductItemBase):
-#     product_id: uuid.UUID
-#     color_id: uuid.UUID
-#     size_id: uuid.UUID
-
-
-# class ProductItemUpdate(SQLModel):
-#     sale_price: int | None = None
-#     in_stock: int | None = None
-
-
-# class ProductItemPublic(ProductItemBase):
-#     id: uuid.UUID
-#     product_id: uuid.UUID
-#     color_id: uuid.UUID
-#     size_id: uuid.UUID
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Table,
+    func,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import relationship
+
+from src.shop.adapters.orm.registry import mapper_registry, metadata
+from src.shop.domain.product import (
+    Brand,
+    Product,
+    ProductCategory,
+    ProductColor,
+    ProductImage,
+    ProductItem,
+    ProductReview,
+    ProductSize,
+    SizeCategory,
+    Supplier,
+    SupplyBatch,
+)
+
+# ============================================================================
+# Table Definitions
+# ============================================================================
+
+brands_table = Table(
+    "brands",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("name", String(120), nullable=False),
+    Column("description", String(500), nullable=False),
+)
+
+size_categories_table = Table(
+    "size_categories",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("name", String(120), nullable=False),
+)
+
+product_categories_table = Table(
+    "product_categories",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("category_name", String(120), nullable=False),
+    Column("category_image", String(500), nullable=False),
+    Column("category_description", String(500), nullable=False),
+    Column("size_category_id", UUID(as_uuid=True), ForeignKey("size_categories.id")),
+    Column("parent_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")),
+)
+
+products_table = Table(
+    "products",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("name", String(120), nullable=False, index=True),
+    Column("description", String(500), nullable=False),
+    Column("about", JSON, default=dict),
+    Column("product_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")),
+    Column("brand_id", UUID(as_uuid=True), ForeignKey("brands.id")),
+    Column("created_at", DateTime, server_default=func.now(), nullable=False),
+)
+
+product_colors_table = Table(
+    "product_colors",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("color_name", String(50), nullable=False),
+    Column("color_code", String(10), nullable=False),
+    Column("sort_order", Integer, default=0),
+)
+
+product_sizes_table = Table(
+    "product_sizes",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("size_name", String(50), nullable=False),
+    Column("sort_order", Integer, nullable=False),
+    Column("size_category_id", UUID(as_uuid=True), ForeignKey("size_categories.id")),
+)
+
+product_items_table = Table(
+    "product_items",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("sku", String(120), nullable=False, index=True),
+    Column("sale_price", Integer, default=0),
+    Column("in_stock", Integer, default=0),
+    Column("product_id", UUID(as_uuid=True), ForeignKey("products.id"), nullable=False),
+    Column("color_id", UUID(as_uuid=True), ForeignKey("product_colors.id")),
+    Column("size_id", UUID(as_uuid=True), ForeignKey("product_sizes.id")),
+    Column("created_at", DateTime, server_default=func.now(), nullable=False),
+    Column("version_number", Integer, nullable=False, server_default="0"),
+)
+
+product_images_table = Table(
+    "product_images",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("image_path", String(500), nullable=False),
+    Column("sort_order", Integer, default=0),
+    Column("product_item_id", UUID(as_uuid=True), ForeignKey("product_items.id"), nullable=False),
+)
+
+product_reviews_table = Table(
+    "product_reviews",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("rating", Integer, nullable=False),
+    Column("text", String(1000), nullable=False),
+    Column("product_id", UUID(as_uuid=True), ForeignKey("products.id"), nullable=False),
+    Column("user_profile_id", UUID(as_uuid=True), nullable=False),
+    Column("created_at", DateTime, server_default=func.now(), nullable=False),
+)
+
+suppliers_table = Table(
+    "suppliers",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("name", String(120), nullable=False),
+)
+
+supply_batches_table = Table(
+    "supply_batches",
+    metadata,
+    Column("id", UUID(as_uuid=True), primary_key=True),
+    Column("quantity_received", Integer, nullable=False),
+    Column("cost_per_unit", Integer, nullable=False),
+    Column("product_item_id", UUID(as_uuid=True), ForeignKey("product_items.id"), nullable=False),
+    Column("supplier_id", UUID(as_uuid=True), ForeignKey("suppliers.id"), nullable=False),
+    Column("received_date", DateTime, nullable=False),
+    Column("quantity_remaining", Integer, default=0),
+)
+
+# ============================================================================
+# Imperative Mappings
+# ============================================================================
+
+
+def start_mappers():
+    """Initialize all imperative mappings. Call once at application startup."""
+
+    mapper_registry.map_imperatively(Brand, brands_table)
+
+    mapper_registry.map_imperatively(SizeCategory, size_categories_table)
+
+    mapper_registry.map_imperatively(
+        ProductCategory,
+        product_categories_table,
+        properties={
+            "subcategories": relationship(
+                ProductCategory,
+                backref="parent_category",
+                remote_side=[product_categories_table.c.id],
+            ),
+        },
+    )
+
+    mapper_registry.map_imperatively(ProductColor, product_colors_table)
+
+    mapper_registry.map_imperatively(ProductSize, product_sizes_table)
+
+    mapper_registry.map_imperatively(Supplier, suppliers_table)
+
+    mapper_registry.map_imperatively(
+        ProductImage,
+        product_images_table,
+    )
+
+    mapper_registry.map_imperatively(
+        SupplyBatch,
+        supply_batches_table,
+    )
+
+    mapper_registry.map_imperatively(
+        ProductItem,
+        product_items_table,
+        properties={
+            "product_images": relationship(ProductImage, backref="product_item"),
+            "supply_batches": relationship(SupplyBatch, backref="product_item"),
+        },
+    )
+
+    mapper_registry.map_imperatively(
+        ProductReview,
+        product_reviews_table,
+    )
+
+    mapper_registry.map_imperatively(
+        Product,
+        products_table,
+        properties={
+            "product_items": relationship(ProductItem, backref="product"),
+            "reviews": relationship(ProductReview, backref="product"),
+        },
+    )

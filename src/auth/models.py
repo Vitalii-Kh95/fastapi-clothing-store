@@ -1,8 +1,6 @@
 import uuid
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING
 
-# import stripe
 from sqlmodel import Field, Relationship, SQLModel
 
 from src.auth.app.schemas import (
@@ -12,9 +10,20 @@ from src.auth.app.schemas import (
     UserProfileBase,
 )
 
-if TYPE_CHECKING:
-    from src.models.orders import Order
-    from src.models.products import ProductReview
+
+# Link models (must be defined first)
+class UserProfileGroup(SQLModel, table=True):
+    __tablename__ = "user_profiles_groups"  # type: ignore
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
+    group_id: uuid.UUID = Field(foreign_key="groups.id")
+
+
+class GroupPermission(SQLModel, table=True):
+    __tablename__ = "groups_permissions"  # type: ignore
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    group_id: uuid.UUID = Field(foreign_key="groups.id")
+    permission_id: uuid.UUID = Field(foreign_key="permissions.id")
 
 
 # UserProfile
@@ -29,8 +38,8 @@ class UserProfile(UserProfileBase, table=True):
     groups: list["Group"] = Relationship(
         back_populates="users", link_model=UserProfileGroup
     )
-    orders: list["Order"] = Relationship(back_populates="user_profile")
-    reviews: list["ProductReview"] = Relationship(back_populates="user_profile")
+    # Note: orders and reviews are in shop domain (imperatively mapped)
+    # Query them via: session.query(Order).filter_by(user_profile_id=user.id)
 
     def __repr__(self):
         return f"UserProfile(email={self.email}, given_name={self.given_name}, surname={self.surname}, sign_up_date={self.sign_up_date})"
@@ -67,19 +76,3 @@ class Permission(PermissionBase, table=True):
     groups: list["Group"] = Relationship(
         back_populates="permissions", link_model=GroupPermission
     )
-
-
-# UserProfileGroup
-class UserProfileGroup(SQLModel, table=True):
-    __tablename__ = "user_profiles_groups"  # type: ignore
-    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
-    group_id: uuid.UUID = Field(foreign_key="groups.id")
-
-
-# GroupPermission
-class GroupPermission(SQLModel, table=True):
-    __tablename__ = "groups_permissions"  # type: ignore
-    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    group_id: uuid.UUID = Field(foreign_key="groups.id")
-    permission_id: uuid.UUID = Field(foreign_key="permissions.id")
