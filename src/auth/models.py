@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy import Column, DateTime
 from sqlmodel import Field, Relationship, SQLModel
 
 from src.auth.app.schemas import (
@@ -31,7 +32,10 @@ class UserProfile(UserProfileBase, table=True):
     __tablename__ = "user_profiles"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     sign_up_date: datetime | None = Field(default=None)
-    registered_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    registered_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True)),
+    )
     hashed_password: str = Field(exclude=True)
 
     phones: list["UserPhone"] = Relationship(back_populates="user_profile")
@@ -50,9 +54,11 @@ class UserPhone(UserPhoneBase, table=True):
     __tablename__ = "user_phones"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     user_id: uuid.UUID = Field(foreign_key="user_profiles.id")
-    created_at: datetime
-
     user_profile: "UserProfile" = Relationship(back_populates="phones")
+    verified_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True)),
+    )
 
 
 # Group

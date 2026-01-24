@@ -65,7 +65,7 @@ products_table = Table(
     Column("about", JSON, default=dict),
     Column("product_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")),
     Column("brand_id", UUID(as_uuid=True), ForeignKey("brands.id")),
-    Column("created_at", DateTime, server_default=func.now(), nullable=False),
+    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
 )
 
 product_colors_table = Table(
@@ -96,7 +96,7 @@ product_items_table = Table(
     Column("product_id", UUID(as_uuid=True), ForeignKey("products.id"), nullable=False),
     Column("color_id", UUID(as_uuid=True), ForeignKey("product_colors.id")),
     Column("size_id", UUID(as_uuid=True), ForeignKey("product_sizes.id")),
-    Column("created_at", DateTime, server_default=func.now(), nullable=False),
+    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("version_number", Integer, nullable=False, server_default="0"),
 )
 
@@ -117,7 +117,7 @@ product_reviews_table = Table(
     Column("text", String(1000), nullable=False),
     Column("product_id", UUID(as_uuid=True), ForeignKey("products.id"), nullable=False),
     Column("user_profile_id", UUID(as_uuid=True), nullable=False),
-    Column("created_at", DateTime, server_default=func.now(), nullable=False),
+    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
 )
 
 suppliers_table = Table(
@@ -135,7 +135,7 @@ supply_batches_table = Table(
     Column("cost_per_unit", Integer, nullable=False),
     Column("product_item_id", UUID(as_uuid=True), ForeignKey("product_items.id"), nullable=False),
     Column("supplier_id", UUID(as_uuid=True), ForeignKey("suppliers.id"), nullable=False),
-    Column("received_date", DateTime, nullable=False),
+    Column("received_date", DateTime(timezone=True), nullable=False),
     Column("quantity_remaining", Integer, default=0),
 )
 

@@ -4,9 +4,10 @@ from contextlib import asynccontextmanager
 # import stripe
 from fastapi import FastAPI
 
-from src.database import create_db_and_tables
 from src.auth.app.router import auth_router
-from src.dummy.routes import dummy_router
+from src.database import create_db_and_tables
+
+# from src.dummy.routes import dummy_router
 
 # stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
 
@@ -20,13 +21,13 @@ from src.dummy.routes import dummy_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # on startup
-    create_db_and_tables()
+    await create_db_and_tables()
     yield
     # here we can write smth that should be run on shutdown
 
 
 app = FastAPI(lifespan=lifespan)
-app.include_router(dummy_router)
+# app.include_router(dummy_router)
 app.include_router(router=auth_router)
 
 

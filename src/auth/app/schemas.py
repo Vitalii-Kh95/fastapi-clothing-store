@@ -1,7 +1,16 @@
+from dataclasses import dataclass
 import uuid
 from datetime import datetime
 
+from pydantic import BaseModel
 from sqlmodel import SQLModel
+
+
+@dataclass
+class AuthResult:
+    user_id: str
+    access_token: str
+    refresh_token: str
 
 
 # UserProfile

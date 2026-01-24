@@ -28,7 +28,7 @@ orders_table = Table(
     "orders",
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
-    Column("order_date", DateTime, server_default=func.now(), nullable=False),
+    Column("order_date", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("user_profile_id", UUID(as_uuid=True), ForeignKey("user_profiles.id"), nullable=False),
     Column("order_status_id", UUID(as_uuid=True), ForeignKey("order_statuses.id")),
 )

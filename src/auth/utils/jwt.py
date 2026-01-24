@@ -1,7 +1,6 @@
-import logging
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, TypedDict
 
 import jwt
 
@@ -10,12 +9,17 @@ from src.settings import settings
 ACCESS_TOKEN_EXPIRY = 3600
 
 
+class UserData(TypedDict):
+    user_id: str
+    email: str
+
+
 def create_jwt_token(
-    user_data: dict[Any, Any],
+    user_data: UserData,
     expiry: timedelta = timedelta(seconds=ACCESS_TOKEN_EXPIRY),
     refresh: bool = False,
 ) -> str:
-    payload: dict[Any, Any] = {}
+    payload: dict[str, Any] = {}
     payload["user"] = user_data
     payload["exp"] = datetime.now(timezone.utc) + expiry
     payload["iat"] = datetime.now(timezone.utc)
@@ -27,12 +31,8 @@ def create_jwt_token(
     return token
 
 
-def decode_token(token: str) -> Any | None:
-    try:
-        token_data = jwt.decode(
-            jwt=token, key=settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
-        )
-        return token_data
-    except jwt.PyJWTError as e:
-        logging.exception(e)
-        return None
+def decode_token(token: str) -> dict[str, Any]:
+    token_data = jwt.decode(
+        jwt=token, key=settings.JWT_SECRET, algorithms=[settings.JWT_ALGORITHM]
+    )
+    return token_data
