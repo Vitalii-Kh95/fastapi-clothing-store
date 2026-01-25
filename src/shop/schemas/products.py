@@ -35,20 +35,24 @@ class ProductReviewPublic(ProductReviewBase):
 # Product
 class ProductBase(BaseModel):
     description: str
+    name: str
+    model_number: str
 
 
 class ProductCreate(ProductBase):
-    about: dict[Any, Any]
+    product_category_id: uuid.UUID
+    brand_id: uuid.UUID | None = None
+    about: dict[str, Any] | None = None
 
 
 class ProductUpdate(BaseModel):
     description: str | None = None
-    about: dict[Any, Any] | None = None
+    about: dict[str, Any] | None = None
 
 
 class ProductPublic(ProductBase):
     id: uuid.UUID
-    about: dict[Any, Any]
+    about: dict[str, Any]
 
 
 # Brand

@@ -5,7 +5,6 @@ from fastapi import APIRouter, Body, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 
 from src.auth.exceptions import InvalidCredentialsError
-from src.dependencies import get_uow
 from src.shop.service_layer.uow import SQLAlchemyUnitOfWork
 
 from ..models import UserProfile

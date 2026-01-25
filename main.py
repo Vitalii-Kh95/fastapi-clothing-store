@@ -6,6 +6,7 @@ from fastapi import FastAPI
 
 from src.auth.app.router import auth_router
 from src.database import create_db_and_tables
+from src.shop.routers.products import products_router
 
 # from src.dummy.routes import dummy_router
 
@@ -29,6 +30,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 # app.include_router(dummy_router)
 app.include_router(router=auth_router)
+app.include_router(products_router)
 
 
 # @app.post("/create-checkout-session")

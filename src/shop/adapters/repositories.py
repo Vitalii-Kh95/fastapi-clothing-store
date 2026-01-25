@@ -8,7 +8,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from ..adapters.orm.orders import orders_table
 from ..adapters.orm.products import products_table
 from ..domain.order import Order, OrderLine
-from ..domain.product import Product
+from ..domain.products import Product
 
 
 class ProductRepository(ABC):
@@ -17,11 +17,11 @@ class ProductRepository(ABC):
         pass
 
     @abstractmethod
-    async def get_by_id(self, product_id: int) -> Optional[Product]:
+    async def get_by_id(self, product_id: str) -> Optional[Product]:
         pass
 
     @abstractmethod
-    async def list_all(self) -> List[Product]:
+    async def list(self) -> List[Product]:
         pass
 
 
@@ -34,12 +34,12 @@ class SQLAlchemyProductRepository(ProductRepository):
         await self.session.flush([product])
         return product
 
-    async def get_by_id(self, product_id: int) -> Optional[Product]:
+    async def get_by_id(self, product_id: str) -> Optional[Product]:
         stmt = select(Product).where(products_table.c.id == product_id)
         result = await self.session.execute(stmt)
         return result.scalar_one_or_none()
 
-    async def list_all(self) -> list[Product]:
+    async def list(self) -> list[Product]:
         stmt = select(Product)
         result = await self.session.execute(stmt)
         return list(result.scalars().all())

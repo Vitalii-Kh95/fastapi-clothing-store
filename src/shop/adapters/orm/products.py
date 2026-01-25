@@ -12,7 +12,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship
 
 from src.shop.adapters.orm.registry import mapper_registry, metadata
-from src.shop.domain.product import (
+from src.shop.domain.products import (
     Brand,
     Product,
     ProductCategory,
@@ -53,7 +53,9 @@ product_categories_table = Table(
     Column("category_image", String(500), nullable=False),
     Column("category_description", String(500), nullable=False),
     Column("size_category_id", UUID(as_uuid=True), ForeignKey("size_categories.id")),
-    Column("parent_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")),
+    Column(
+        "parent_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")
+    ),
 )
 
 products_table = Table(
@@ -61,11 +63,13 @@ products_table = Table(
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("name", String(120), nullable=False, index=True),
+    Column("model_number", String(120), nullable=False, index=True),
     Column("description", String(500), nullable=False),
     Column("about", JSON, default=dict),
-    Column("product_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")),
+    Column(
+        "product_category_id", UUID(as_uuid=True), ForeignKey("product_categories.id")
+    ),
     Column("brand_id", UUID(as_uuid=True), ForeignKey("brands.id")),
-    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
 )
 
 product_colors_table = Table(
@@ -91,12 +95,10 @@ product_items_table = Table(
     metadata,
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("sku", String(120), nullable=False, index=True),
-    Column("sale_price", Integer, default=0),
-    Column("in_stock", Integer, default=0),
+    Column("base_prise", Integer, default=0),
     Column("product_id", UUID(as_uuid=True), ForeignKey("products.id"), nullable=False),
     Column("color_id", UUID(as_uuid=True), ForeignKey("product_colors.id")),
     Column("size_id", UUID(as_uuid=True), ForeignKey("product_sizes.id")),
-    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
     Column("version_number", Integer, nullable=False, server_default="0"),
 )
 
@@ -106,7 +108,12 @@ product_images_table = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("image_path", String(500), nullable=False),
     Column("sort_order", Integer, default=0),
-    Column("product_item_id", UUID(as_uuid=True), ForeignKey("product_items.id"), nullable=False),
+    Column(
+        "product_item_id",
+        UUID(as_uuid=True),
+        ForeignKey("product_items.id"),
+        nullable=False,
+    ),
 )
 
 product_reviews_table = Table(
@@ -117,7 +124,9 @@ product_reviews_table = Table(
     Column("text", String(1000), nullable=False),
     Column("product_id", UUID(as_uuid=True), ForeignKey("products.id"), nullable=False),
     Column("user_profile_id", UUID(as_uuid=True), nullable=False),
-    Column("created_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+    Column(
+        "created_at", DateTime(timezone=True), server_default=func.now(), nullable=False
+    ),
 )
 
 suppliers_table = Table(
@@ -133,8 +142,15 @@ supply_batches_table = Table(
     Column("id", UUID(as_uuid=True), primary_key=True),
     Column("quantity_received", Integer, nullable=False),
     Column("cost_per_unit", Integer, nullable=False),
-    Column("product_item_id", UUID(as_uuid=True), ForeignKey("product_items.id"), nullable=False),
-    Column("supplier_id", UUID(as_uuid=True), ForeignKey("suppliers.id"), nullable=False),
+    Column(
+        "product_item_id",
+        UUID(as_uuid=True),
+        ForeignKey("product_items.id"),
+        nullable=False,
+    ),
+    Column(
+        "supplier_id", UUID(as_uuid=True), ForeignKey("suppliers.id"), nullable=False
+    ),
     Column("received_date", DateTime(timezone=True), nullable=False),
     Column("quantity_remaining", Integer, default=0),
 )
