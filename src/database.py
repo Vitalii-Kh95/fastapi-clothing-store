@@ -1,10 +1,8 @@
 import os
 
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
-
-from src.auth import models  # noqa: F401
-from src.shop.adapters.orm import payments, shipments, start_mappers  # noqa: F401
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 # sqlite_file_name = "database.db"
 # sqlite_url = f"sqlite:///{sqlite_file_name}"
@@ -25,10 +23,16 @@ def get_postgres_uri():
 engine = create_async_engine(get_postgres_uri())
 
 
+DEFAULT_SESSION_FACTORY: async_sessionmaker[AsyncSession] = async_sessionmaker(
+    bind=engine, class_=AsyncSession, expire_on_commit=False
+)
+
+# async with async_session() as session:
+#     yield session
+
+
 async def create_db_and_tables():
     # Initialize imperative mappings (registers tables on SQLModel.metadata)
-    start_mappers()
-
     # Create all tables (both SQLModel and imperatively mapped)
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)

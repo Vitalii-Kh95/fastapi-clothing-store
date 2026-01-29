@@ -1,29 +1,41 @@
-from datetime import datetime, timedelta
-from typing import Any
+import uuid
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
 
 import jwt
 from passlib.hash import pbkdf2_sha256
-from sqlmodel import Session, desc, select
-
-from src.shop.service_layer.uow import AbstractUnitOfWork
+from sqlmodel import select
 
 from ..app.schemas import AuthResult, UserProfileCreate
-from ..exceptions import InvalidCredentialsError
-from ..models import UserProfile
+from ..database import DEFAULT_SESSION_FACTORY
+from ..exceptions import InvalidCredentialsError, UserAlreadyExistsError
+from ..models.auth import UserProfile
 from ..utils.blocklist import (
     revoke_all_tokens_for_user,
     was_token_issued_before_user_logout,
 )
 from ..utils.jwt import UserData, create_jwt_token, decode_token
 
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+    from sqlmodel.ext.asyncio.session import AsyncSession
 
-def verify_password(password: str, hash: str) -> bool:
+
+def _verify_password(password: str, hash: str) -> bool:
     return pbkdf2_sha256.verify(password, hash)
 
 
+def _generate_passwd_hash(password: str) -> str:
+    hash = pbkdf2_sha256.hash(password)
+    return hash
+
+
 class UserService:
-    def __init__(self, uow: AbstractUnitOfWork):
-        self.uow: AbstractUnitOfWork = uow
+    def __init__(
+        self,
+        session_factory: "async_sessionmaker[AsyncSession]" = DEFAULT_SESSION_FACTORY,
+    ):
+        self.session_factory = session_factory
 
     def _create_tokens(self, user_data: UserData):
         access_token: str = create_jwt_token(user_data=user_data)
@@ -35,26 +47,54 @@ class UserService:
 
         return access_token, refresh_token
 
-    async def get_user_by_email(self, email: str) -> UserProfile | None:
-        async with self.uow as uow:
-            return await uow.users.get_by_email(email)
+    async def _get_user_by_id(
+        self, session: "AsyncSession", user_id: uuid.UUID
+    ) -> UserProfile | None:
+        stmt = select(UserProfile).where(UserProfile.id == user_id)
+        result = await session.exec(stmt)
+        return result.one_or_none()
 
-    async def user_exists(self, email: str) -> bool:
-        async with self.uow as uow:
-            user = await uow.users.get_by_email(email)
-            return user is not None
+    async def _get_user_by_email(
+        self, session: "AsyncSession", email: str
+    ) -> UserProfile | None:
+        stmt = select(UserProfile).where(UserProfile.email == email)
+        result = await session.exec(stmt)
+        return result.one_or_none()
+
+    async def get_user_by_email(self, email: str) -> UserProfile | None:
+        async with self.session_factory() as session:
+            return await self._get_user_by_email(session, email)
+
+    async def _user_exists(self, email: str) -> bool:
+        user = await self.get_user_by_email(email)
+        return user is not None
 
     async def create_user(self, user_data: UserProfileCreate) -> UserProfile:
-        async with self.uow as uow:
-            return await uow.users.add(user_data)
+        async with self.session_factory() as session:
+            existing = await self._get_user_by_email(session, user_data.email)
+            if existing is not None:
+                raise UserAlreadyExistsError(
+                    f"User with email {user_data.email} already exists"
+                )
 
-    async def get_all_users(self) -> list[UserProfile]:
-        async with self.uow as uow:
-            return await uow.users.list()
+            user_data_dict = user_data.model_dump()
+            new_user = UserProfile(**user_data_dict)
+            new_user.hashed_password = _generate_passwd_hash(user_data_dict["password"])
+
+            session.add(new_user)
+            await session.commit()
+            await session.refresh(new_user)
+        return new_user
+
+    async def list(self) -> list[UserProfile]:
+        async with self.session_factory() as session:
+            stmt = select(UserProfile)
+            result = await session.exec(stmt)
+            return list(result.all())
 
     async def authenticate(self, email: str, password: str) -> AuthResult:
         user: UserProfile | None = await self.get_user_by_email(email)
-        if not user or not verify_password(password, user.hashed_password):
+        if not user or not _verify_password(password, user.hashed_password):
             raise InvalidCredentialsError()
 
         access_token, refresh_token = self._create_tokens(

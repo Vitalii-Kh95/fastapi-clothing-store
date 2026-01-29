@@ -1,9 +1,21 @@
-# import pytest
-# from fastapi.testclient import TestClient
-# from sqlmodel import Session, SQLModel, create_engine
-# from sqlmodel.pool import StaticPool
+import pytest
+from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel.pool import StaticPool
 
-# from main import app
+from src.app.schemas import UserProfileCreate
+
+
+async def test_can_create_user(client):
+    user_data = UserProfileCreate(
+        email="a@b.com", password="password1A", given_name="John", surname="Doe"
+    )
+    response = client.post("/auth/signup", json=user_data.model_dump())
+    assert response.status_code == 201
+    assert response.json()["email"] == user_data.email
+    assert response.json()["given_name"] == user_data.given_name
+    assert response.json()["surname"] == user_data.surname
+
+
 # from src.dependencies import get_session
 
 

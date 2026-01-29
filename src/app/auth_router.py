@@ -4,11 +4,10 @@ import jwt
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from fastapi.responses import JSONResponse
 
-from src.auth.exceptions import InvalidCredentialsError
-from src.shop.service_layer.uow import SQLAlchemyUnitOfWork
+from src.exceptions import InvalidCredentialsError, UserAlreadyExistsError
 
-from ..models import UserProfile
-from ..service_layer.services import UserService
+from ..models.auth import UserProfile
+from ..services.auth import UserService
 from ..utils.jwt import create_jwt_token, decode_token
 from .schemas import (
     UserProfileCreate,
@@ -17,34 +16,28 @@ from .schemas import (
 )
 
 auth_router: APIRouter = APIRouter(prefix="/auth", tags=["auth"])
-user_service: UserService = UserService(SQLAlchemyUnitOfWork())
+user_service: UserService = UserService()
 
 
 @auth_router.post(
     "/signup", response_model=UserProfilePublic, status_code=status.HTTP_201_CREATED
 )
 async def create_user_account(user_data: UserProfileCreate) -> UserProfile:
-    email: str = user_data.email
-
-    user_exists: bool = await user_service.user_exists(email)
-
-    if user_exists:
+    try:
+        new_user = await user_service.create_user(user_data)
+        return new_user
+    except UserAlreadyExistsError as e:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="User with email already exists",
-        )
-
-    new_user: UserProfile = await user_service.create_user(user_data)
-
-    return new_user
+            detail=str(e),
+        ) from e
 
 
 @auth_router.get(
     "/users", status_code=status.HTTP_200_OK, response_model=list[UserProfilePublic]
 )
 async def get_all_users() -> list[UserProfile]:
-    users: list[UserProfile] = await user_service.get_all_users()
-
+    users = await user_service.list()
     return users
 
 
@@ -82,8 +75,13 @@ async def refresh_token(
 @auth_router.post("/logout", status_code=status.HTTP_200_OK)
 async def logout(access_token: Annotated[str, Body(embed=True)]) -> JSONResponse:
     """Revoke all tokens for the user (access and refresh tokens)"""
-    user_service.logout_from_all_devices(access_token)
+    try:
+        user_service.logout_from_all_devices(access_token)
 
-    return JSONResponse(
-        status_code=status.HTTP_200_OK, content={"message": "Logout successful"}
-    )
+        return JSONResponse(
+            status_code=status.HTTP_200_OK, content={"message": "Logout successful"}
+        )
+    except jwt.PyJWTError as e:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e)
+        ) from e

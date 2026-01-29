@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Relationship
 
 if TYPE_CHECKING:
-    from src.shop.adapters.orm.shipments import Country
+    from .other import Country
 
 
 # PaymentStatus

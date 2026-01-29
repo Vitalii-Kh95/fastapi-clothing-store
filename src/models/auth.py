@@ -4,9 +4,7 @@ from datetime import datetime, timezone
 from sqlalchemy import Column, DateTime
 from sqlmodel import Field, Relationship, SQLModel
 
-from src.auth.app.schemas import (
-    GroupBase,
-    PermissionBase,
+from src.app.schemas import (
     UserPhoneBase,
     UserProfileBase,
 )
@@ -31,8 +29,7 @@ class GroupPermission(SQLModel, table=True):
 class UserProfile(UserProfileBase, table=True):
     __tablename__ = "user_profiles"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    sign_up_date: datetime | None = Field(default=None)
-    registered_at: datetime = Field(
+    sign_up_date: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True)),
     )
@@ -62,6 +59,11 @@ class UserPhone(UserPhoneBase, table=True):
 
 
 # Group
+class GroupBase(SQLModel):
+    name: str
+    description: str  # note: 'admin, manager, user, guest'
+
+
 class Group(GroupBase, table=True):
     __tablename__ = "groups"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
@@ -75,10 +77,11 @@ class Group(GroupBase, table=True):
 
 
 # Permission
-class Permission(PermissionBase, table=True):
+class Permission(SQLModel, table=True):
     __tablename__ = "permissions"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-
+    code: str
+    description: str
     groups: list["Group"] = Relationship(
         back_populates="permissions", link_model=GroupPermission
     )
