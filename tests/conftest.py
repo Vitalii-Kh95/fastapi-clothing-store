@@ -1,6 +1,6 @@
 import pytest
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
@@ -12,8 +12,6 @@ TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
 
 @pytest.fixture(scope="session")
 async def setup_db_and_orm_and_return_engine():
-    # Initialize imperative mappings (registers tables on SQLModel.metadata)
-    # Create all tables (both SQLModel and imperatively mapped)
     engine = create_async_engine(TEST_DB_URL, connect_args={"check_same_thread": False})
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
@@ -22,21 +20,35 @@ async def setup_db_and_orm_and_return_engine():
     await engine.dispose()
 
 
+# SQLite's Python driver has its own implicit transaction management that conflicts with SAVEPOINT operations. That's why I just drop tables.
 @pytest.fixture
-async def session_factory(setup_db_and_orm_and_return_engine):
+async def _cleanup(setup_db_and_orm_and_return_engine):
+    yield
+    # the  Deleting in reverse dependency order avoids database from rejecting the command on account of a foreign key violation..
+    async with setup_db_and_orm_and_return_engine.begin() as conn:
+        for table in reversed(SQLModel.metadata.sorted_tables):
+            await conn.execute(table.delete())
+
+
+@pytest.fixture
+async def client(setup_db_and_orm_and_return_engine):
     engine = setup_db_and_orm_and_return_engine
-    yield async_sessionmaker(bind=engine, class_=AsyncSession, expire_on_commit=False)
+    factory = async_sessionmaker(
+        bind=engine, class_=AsyncSession, expire_on_commit=False
+    )
 
-
-@pytest.fixture
-async def client(session_factory):
     from src.app.auth_router import user_service
 
     original = user_service.session_factory
-    user_service.session_factory = session_factory
+    user_service.session_factory = factory
 
     app = FastAPI()
     app.include_router(router=auth_router)
-    yield TestClient(app)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+    ) as ac:
+        yield ac
 
     user_service.session_factory = original
