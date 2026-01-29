@@ -31,23 +31,27 @@ async def _cleanup(setup_db_and_orm_and_return_engine):
 
 
 @pytest.fixture
-async def client(setup_db_and_orm_and_return_engine):
-    engine = setup_db_and_orm_and_return_engine
-    factory = async_sessionmaker(
-        bind=engine, class_=AsyncSession, expire_on_commit=False
+async def session_factory(setup_db_and_orm_and_return_engine):
+    yield async_sessionmaker(
+        bind=setup_db_and_orm_and_return_engine,
+        class_=AsyncSession,
+        expire_on_commit=False,
     )
 
+
+@pytest.fixture
+async def client(session_factory):
     from src.app.auth_router import user_service
 
     original = user_service.session_factory
-    user_service.session_factory = factory
+    user_service.session_factory = session_factory
 
     app = FastAPI()
     app.include_router(router=auth_router)
 
     async with AsyncClient(
         transport=ASGITransport(app=app),
-        base_url="http://test",
+        base_url="http://x",
     ) as ac:
         yield ac
 
