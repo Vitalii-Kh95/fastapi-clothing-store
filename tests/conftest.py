@@ -1,3 +1,4 @@
+import redis
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
@@ -6,6 +7,8 @@ from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.app.auth_router import auth_router
+from src.settings import settings
+from src.utils import blocklist
 
 TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -20,7 +23,7 @@ async def setup_db_and_orm_and_return_engine():
     await engine.dispose()
 
 
-# SQLite's Python driver has its own implicit transaction management that conflicts with SAVEPOINT operations. That's why I just drop tables.
+# SQLite's Python driver (aiosqlite) has its own implicit transaction management that conflicts with SAVEPOINT operations. That's why I just drop tables.
 @pytest.fixture
 async def _cleanup(setup_db_and_orm_and_return_engine):
     yield
@@ -28,6 +31,20 @@ async def _cleanup(setup_db_and_orm_and_return_engine):
     async with setup_db_and_orm_and_return_engine.begin() as conn:
         for table in reversed(SQLModel.metadata.sorted_tables):
             await conn.execute(table.delete())
+
+
+@pytest.fixture
+def test_redis():
+    test_client = redis.StrictRedis(
+        host=settings.REDIS_HOST, port=settings.REDIS_PORT, db=1, decode_responses=True
+    )
+    original = blocklist.token_blocklist
+    blocklist.token_blocklist = test_client
+
+    yield test_client
+
+    test_client.flushdb()
+    blocklist.token_blocklist = original
 
 
 @pytest.fixture

@@ -62,7 +62,7 @@ def was_token_issued_before_user_logout(user_id: str, token_issued_at: int) -> b
             return False
 
         logout_timestamp = int(result)  # type: ignore
-        return token_issued_at < logout_timestamp
+        return token_issued_at <= logout_timestamp
 
     except redis.RedisError:
         # If Redis fails or data is corrupted, fail open (allow token)
