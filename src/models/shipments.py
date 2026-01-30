@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
+    from .orders import Order
     from .other import Country, Region
 
 
@@ -41,7 +42,7 @@ class DeliveryProviderCountry(SQLModel, table=True):
     active: bool
 
     delivery_provider: DeliveryProvider = Relationship(back_populates="country_links")
-    country: Country = Relationship(back_populates="delivery_provider_links")
+    country: "Country" = Relationship(back_populates="delivery_provider_links")
 
 
 # DeliveryProviderRegion
@@ -53,7 +54,7 @@ class DeliveryProviderRegion(SQLModel, table=True):
     active: bool
 
     delivery_provider: DeliveryProvider = Relationship(back_populates="region_links")
-    region: Region = Relationship(back_populates="delivery_provider_links")
+    region: "Region" = Relationship(back_populates="delivery_provider_links")
 
 
 # Shipment
@@ -70,7 +71,6 @@ class Shipment(SQLModel, table=True):
     shipping_status_id: uuid.UUID | None = Field(foreign_key="shipping_statuses.id")
     provider_shipment_id: str
 
-    # order relationship removed - Order is imperatively mapped
-    # Access via: session.query(Order).filter_by(id=shipment.order_id)
+    order: "Order" = Relationship(back_populates="shipments")
     delivery_provider: DeliveryProvider = Relationship(back_populates="shipments")
     shipping_status: ShippingStatus = Relationship(back_populates="shipments")

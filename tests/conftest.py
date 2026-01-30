@@ -57,6 +57,12 @@ async def session_factory(setup_db_and_orm_and_return_engine):
 
 
 @pytest.fixture
+async def session(session_factory, _cleanup):
+    async with session_factory() as s:
+        yield s
+
+
+@pytest.fixture
 async def client(session_factory):
     from src.app.auth_router import user_service
 

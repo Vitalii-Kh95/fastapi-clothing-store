@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime, timezone
+from typing import TYPE_CHECKING
 
 from sqlalchemy import Column, DateTime
 from sqlmodel import Field, Relationship, SQLModel
@@ -8,6 +9,10 @@ from src.app.schemas import (
     UserPhoneBase,
     UserProfileBase,
 )
+
+if TYPE_CHECKING:
+    from .orders import Order
+    from .products import ProductReview
 
 
 # Link models (must be defined first)
@@ -39,8 +44,8 @@ class UserProfile(UserProfileBase, table=True):
     groups: list["Group"] = Relationship(
         back_populates="users", link_model=UserProfileGroup
     )
-    # Note: orders and reviews are in shop domain (imperatively mapped)
-    # Query them via: session.query(Order).filter_by(user_profile_id=user.id)
+    orders: list["Order"] = Relationship(back_populates="user_profile")
+    reviews: list["ProductReview"] = Relationship(back_populates="user_profile")
 
     def __repr__(self):
         return f"UserProfile(email={self.email}, given_name={self.given_name}, surname={self.surname}, sign_up_date={self.sign_up_date})"

@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 from sqlmodel import SQLModel, Field, Relationship
 
 if TYPE_CHECKING:
+    from .orders import Order
     from .other import Country
 
 
@@ -56,7 +57,6 @@ class PaymentAttempt(SQLModel, table=True):
     payment_status_id: uuid.UUID | None = Field(foreign_key="payment_statuses.id")
     provider_payment_id: str
 
-    # order relationship removed - Order is imperatively mapped
-    # Access via: session.query(Order).filter_by(id=payment_attempt.order_id)
+    order: "Order" = Relationship(back_populates="payment_attempts")
     payment_provider: PaymentProvider = Relationship(back_populates="payment_attempts")
     payment_status: PaymentStatus = Relationship(back_populates="payment_attempts")
