@@ -1,12 +1,19 @@
 """Smoke test: verify factories + db_helpers produce valid DB rows."""
 
 import pytest
+
 from tests.utils.db_helpers import (
     create_brand,
     create_product,
     create_product_item,
     create_supply_batch,
 )
+
+
+@pytest.fixture
+async def session(session_factory, _cleanup):
+    async with session_factory() as s:
+        yield s
 
 
 async def test_create_brand(session):

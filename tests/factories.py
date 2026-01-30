@@ -16,7 +16,8 @@ Usage in fixtures:
 import uuid
 from datetime import datetime, timezone
 
-import factory
+from factory.base import Factory
+from factory.declarations import LazyAttribute, LazyFunction, Sequence
 from faker import Faker
 
 from src.models.products import (
@@ -38,37 +39,37 @@ fake = Faker()
 # ── Leaf models (no FK dependencies) ──────────────────────────────
 
 
-class BrandFactory(factory.Factory):
-    class Meta:
+class BrandFactory(Factory):
+    class Meta:  # type: ignore
         model = Brand
 
-    name = factory.LazyFunction(lambda: fake.company())
-    description = factory.LazyFunction(lambda: fake.sentence())
+    name = LazyFunction(lambda: fake.company())
+    description = LazyFunction(lambda: fake.sentence())
 
 
-class SizeCategoryFactory(factory.Factory):
-    class Meta:
+class SizeCategoryFactory(Factory):
+    class Meta:  # type: ignore
         model = SizeCategory
 
-    name = factory.LazyFunction(
+    name = LazyFunction(
         lambda: fake.random_element(["Clothing", "Shoes", "Accessories"])
     )
 
 
-class ProductColorFactory(factory.Factory):
-    class Meta:
+class ProductColorFactory(Factory):
+    class Meta:  # type: ignore
         model = ProductColor
 
-    color_name = factory.LazyFunction(lambda: fake.color_name())
-    color_code = factory.LazyFunction(lambda: fake.hex_color())
-    sort_order = factory.Sequence(lambda n: n)
+    color_name = LazyFunction(lambda: fake.color_name())
+    color_code = LazyFunction(lambda: fake.hex_color())
+    sort_order = Sequence(lambda n: n)
 
 
-class SupplierFactory(factory.Factory):
-    class Meta:
+class SupplierFactory(Factory):
+    class Meta:  # type: ignore
         model = Supplier
 
-    name = factory.LazyFunction(lambda: fake.company())
+    name = LazyFunction(lambda: fake.company())
 
 
 # ── Models with FK dependencies ───────────────────────────────────
@@ -76,75 +77,75 @@ class SupplierFactory(factory.Factory):
 # but in fixtures you override them with real persisted IDs.
 
 
-class ProductCategoryFactory(factory.Factory):
-    class Meta:
+class ProductCategoryFactory(Factory):
+    class Meta:  # type: ignore
         model = ProductCategory
 
-    category_name = factory.LazyFunction(
+    category_name = LazyFunction(
         lambda: fake.random_element(
             ["Men's Wear", "Women's Wear", "Shoes", "Outerwear", "Sportswear"]
         )
     )
-    category_image = factory.LazyFunction(lambda: f"/images/categories/{fake.slug()}.jpg")
-    category_description = factory.LazyFunction(lambda: fake.sentence())
-    size_category_id = factory.LazyFunction(uuid.uuid4)
+    category_image = LazyFunction(lambda: f"/images/categories/{fake.slug()}.jpg")
+    category_description = LazyFunction(lambda: fake.sentence())
+    size_category_id = LazyFunction(uuid.uuid4)
     parent_category_id = None  # root category by default
 
 
-class ProductSizeFactory(factory.Factory):
-    class Meta:
+class ProductSizeFactory(Factory):
+    class Meta:  # type: ignore
         model = ProductSize
 
-    size_name = factory.LazyFunction(
+    size_name = LazyFunction(
         lambda: fake.random_element(["XS", "S", "M", "L", "XL", "XXL"])
     )
-    sort_order = factory.Sequence(lambda n: n)
-    size_category_id = factory.LazyFunction(uuid.uuid4)
+    sort_order = Sequence(lambda n: n)
+    size_category_id = LazyFunction(uuid.uuid4)
 
 
-class ProductFactory(factory.Factory):
-    class Meta:
+class ProductFactory(Factory):
+    class Meta:  # type: ignore
         model = Product
 
-    name = factory.LazyFunction(
+    name = LazyFunction(
         lambda: f"{fake.color_name()} {fake.random_element(['Jacket', 'T-Shirt', 'Pants', 'Hoodie', 'Sneakers'])}"
     )
-    description = factory.LazyFunction(lambda: fake.paragraph(nb_sentences=2))
-    about = factory.LazyFunction(lambda: {"material": fake.word(), "care": "Machine wash"})
-    brand_id = factory.LazyFunction(uuid.uuid4)
-    product_category = factory.LazyFunction(uuid.uuid4)  # this is the FK field name
+    description = LazyFunction(lambda: fake.paragraph(nb_sentences=2))
+    about = LazyFunction(lambda: {"material": fake.word(), "care": "Machine wash"})
+    brand_id = LazyFunction(uuid.uuid4)
+    product_category = LazyFunction(uuid.uuid4)  # this is the FK field name
 
 
-class ProductItemFactory(factory.Factory):
-    class Meta:
+class ProductItemFactory(Factory):
+    class Meta:  # type: ignore
         model = ProductItem
 
-    sku = factory.LazyFunction(
+    sku = LazyFunction(
         lambda: f"{fake.bothify('??-####', letters='ABCDEFGHIJKLMNOPQRSTUVWXYZ')}"
     )
-    sale_price = factory.LazyFunction(lambda: fake.random_int(min=999, max=29999))
-    in_stock = factory.LazyFunction(lambda: fake.random_int(min=0, max=200))
-    product_id = factory.LazyFunction(uuid.uuid4)
-    color_id = factory.LazyFunction(uuid.uuid4)
-    size_id = factory.LazyFunction(uuid.uuid4)
+    sale_price = LazyFunction(lambda: fake.random_int(min=999, max=29999))
+    in_stock = LazyFunction(lambda: fake.random_int(min=0, max=200))
+    product_id = LazyFunction(uuid.uuid4)
+    color_id = LazyFunction(uuid.uuid4)
+    size_id = LazyFunction(uuid.uuid4)
 
 
-class ProductImageFactory(factory.Factory):
-    class Meta:
+class ProductImageFactory(Factory):
+    class Meta:  # type: ignore
         model = ProductImage
 
-    image_path = factory.LazyFunction(lambda: f"/images/products/{fake.slug()}.jpg")
-    sort_order = factory.Sequence(lambda n: n)
-    product_item_id = factory.LazyFunction(uuid.uuid4)
+    image_path = LazyFunction(lambda: f"/images/products/{fake.slug()}.jpg")
+    sort_order = Sequence(lambda n: n)
+    product_item_id = LazyFunction(uuid.uuid4)
 
 
-class SupplyBatchFactory(factory.Factory):
-    class Meta:
+class SupplyBatchFactory(Factory):
+    class Meta:  # type: ignore
         model = SupplyBatch
 
-    quantity_received = factory.LazyFunction(lambda: fake.random_int(min=10, max=500))
-    cost_per_unit = factory.LazyFunction(lambda: fake.random_int(min=500, max=15000))
-    received_date = factory.LazyFunction(lambda: datetime.now(timezone.utc))
-    quantity_remaining = factory.LazyAttribute(lambda o: o.quantity_received)
-    product_item_id = factory.LazyFunction(uuid.uuid4)
-    supplier_id = factory.LazyFunction(uuid.uuid4)
+    quantity_received = LazyFunction(lambda: fake.random_int(min=10, max=500))
+    cost_per_unit = LazyFunction(lambda: fake.random_int(min=500, max=15000))
+    received_date = LazyFunction(lambda: datetime.now(timezone.utc))
+    quantity_remaining = LazyAttribute(lambda o: o.quantity_received)
+    product_item_id = LazyFunction(uuid.uuid4)
+    supplier_id = LazyFunction(uuid.uuid4)
