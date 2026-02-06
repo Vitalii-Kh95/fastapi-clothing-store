@@ -6,6 +6,8 @@ from datetime import datetime
 from pydantic import EmailStr, Field, field_validator
 from sqlmodel import SQLModel
 
+from src.domain import order
+
 
 # -------------------- Auth ---------------
 @dataclass
@@ -73,6 +75,17 @@ class UserPhoneUpdate(SQLModel):
 class UserPhonePublic(UserPhoneBase):
     id: uuid.UUID
     created_at: datetime
+
+
+# ---------- Order -----
+class OrderLine:
+    product_item_id: str
+    quantity: int
+    price: int  # price to verify the price didn't change
+
+
+class Cart:
+    order_lines: list[OrderLine]
 
 
 # ---------- Other -----
