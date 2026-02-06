@@ -2,6 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
 
+from pydantic import EmailStr
 from sqlalchemy import Column, DateTime
 from sqlmodel import Field, Relationship, SQLModel
 
@@ -34,11 +35,13 @@ class GroupPermission(SQLModel, table=True):
 class UserProfile(UserProfileBase, table=True):
     __tablename__ = "user_profiles"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    phone_number: str
+    email: EmailStr | None = Field(default=None)
     sign_up_date: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True)),
     )
-    hashed_password: str = Field(exclude=True)
+    hashed_password: str = Field(default="", exclude=True)
 
     phones: list["UserPhone"] = Relationship(back_populates="user_profile")
     groups: list["Group"] = Relationship(

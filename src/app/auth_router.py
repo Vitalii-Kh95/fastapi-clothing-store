@@ -42,9 +42,9 @@ async def get_all_users() -> list[UserProfile]:
 
 
 @auth_router.post("/login", status_code=status.HTTP_200_OK)
-async def authenticate(user_data: UserProfileLogin) -> dict[str, str | UserProfile]:
+async def authenticate(login_data: UserProfileLogin) -> dict[str, str | UserProfile]:
     try:
-        result = await user_service.authenticate(user_data.email, user_data.password)
+        result = await user_service.authenticate(login_data)
 
         return {
             "message": "Login Successful",
@@ -52,7 +52,9 @@ async def authenticate(user_data: UserProfileLogin) -> dict[str, str | UserProfi
         }
 
     except InvalidCredentialsError as e:
-        raise HTTPException(status_code=401, detail="Invalid Email Or Password") from e
+        raise HTTPException(
+            status_code=401, detail="Invalid credentials"
+        ) from e
 
 
 @auth_router.post("/refresh-token", status_code=status.HTTP_200_OK)

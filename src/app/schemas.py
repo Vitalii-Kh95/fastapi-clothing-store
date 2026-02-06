@@ -6,8 +6,6 @@ from datetime import datetime
 from pydantic import EmailStr, Field, field_validator
 from sqlmodel import SQLModel
 
-from src.domain import order
-
 
 # -------------------- Auth ---------------
 @dataclass
@@ -21,15 +19,25 @@ class AuthResult:
 class UserProfileBase(SQLModel):
     given_name: str
     surname: str
-    email: EmailStr
 
 
 class UserProfileLogin(SQLModel):
-    email: str
+    email: EmailStr | None = None
+    phone_number: str | None = None
     password: str
+
+    @field_validator("phone_number")
+    @classmethod
+    def at_least_one_identifier(cls, v: str | None, info) -> str | None:
+        email = info.data.get("email")
+        if not v and not email:
+            raise ValueError("Provide either email or phone_number")
+        return v
 
 
 class UserProfileCreate(UserProfileBase):
+    email: EmailStr | None
+    phone_number: str
     password: str = Field(min_length=8, max_length=64)
 
     @field_validator("password")
@@ -46,14 +54,16 @@ class UserProfileCreate(UserProfileBase):
 class UserProfileUpdate(SQLModel):
     given_name: str | None = None
     surname: str | None = None
-    email: str | None = None
+    email: EmailStr | None = None
+    phone_number: str | None = None
     password: str | None = None
 
 
 class UserProfilePublic(UserProfileBase):
     id: uuid.UUID
+    email: EmailStr | None
+    phone_number: str
     sign_up_date: datetime
-    hashed_password: str
 
 
 # UserPhone
@@ -77,15 +87,49 @@ class UserPhonePublic(UserPhoneBase):
     created_at: datetime
 
 
-# ---------- Order -----
-class OrderLine:
-    product_item_id: str
-    quantity: int
-    price: int  # price to verify the price didn't change
+# -------------------- Checkout ---------------
+class CustomerInfo(SQLModel):
+    """Customer identification. Phone is primary, email for receipts."""
+
+    phone_number: str
+    given_name: str
+    surname: str
+    email: EmailStr | None = None
 
 
-class Cart:
-    order_lines: list[OrderLine]
+class CartLineItem(SQLModel):
+    """One line in the cart. expected_unit_price is what the customer saw (cents)."""
+
+    product_item_id: uuid.UUID
+    quantity: int = Field(ge=1)
+    expected_unit_price: int = Field(ge=0)
+
+
+class CartSubmission(SQLModel):
+    """Submit cart for validation: customer info + cart lines."""
+
+    customer: CustomerInfo
+    lines: list[CartLineItem] = Field(min_length=1)
+
+
+class CartValidationResult(SQLModel):
+    """Response from cart submission."""
+
+    order_id: uuid.UUID
+    status: str  # "cart_approved" or "rejected"
+    total: int  # verified total in cents
+    lines: list[CartLineItem]
+    issues: list[str]  # empty if approved
+
+
+class OrderStatusResponse(SQLModel):
+    """Generic order status response."""
+
+    order_id: uuid.UUID
+    status: str
+    total: int
+    created_at: datetime
+    lines: list[CartLineItem]
 
 
 # ---------- Other -----

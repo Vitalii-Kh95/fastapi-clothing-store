@@ -5,7 +5,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.app.auth_router import auth_router
-from src.database import create_db_and_tables
+from src.app.checkout_router import checkout_router
+from src.database import create_db_and_tables, DEFAULT_SESSION_FACTORY
+from src.models.orders import OrderStatus
 
 # from src.dummy.routes import dummy_router
 
@@ -18,10 +20,25 @@ from src.database import create_db_and_tables
 #     )
 
 
+async def seed_order_statuses() -> None:
+    """Seed OrderStatus rows if they don't exist."""
+    from sqlmodel import select
+
+    status_names = ["cart_approved", "rejected"]
+    async with DEFAULT_SESSION_FACTORY() as session:
+        for name in status_names:
+            stmt = select(OrderStatus).where(OrderStatus.name == name)
+            result = await session.exec(stmt)
+            if not result.one_or_none():
+                session.add(OrderStatus(name=name))
+        await session.commit()
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # on startup
     await create_db_and_tables()
+    await seed_order_statuses()
     yield
     # here we can write smth that should be run on shutdown
 
@@ -29,6 +46,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 # app.include_router(dummy_router)
 app.include_router(router=auth_router)
+app.include_router(router=checkout_router)
 
 
 # @app.post("/create-checkout-session")

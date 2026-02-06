@@ -6,7 +6,7 @@ import jwt
 from passlib.hash import pbkdf2_sha256
 from sqlmodel import select
 
-from ..app.schemas import AuthResult, UserProfileCreate
+from ..app.schemas import AuthResult, UserProfileCreate, UserProfileLogin
 from ..database import DEFAULT_SESSION_FACTORY
 from ..exceptions import InvalidCredentialsError, UserAlreadyExistsError
 from ..models.auth import UserProfile
@@ -61,21 +61,31 @@ class UserService:
         result = await session.exec(stmt)
         return result.one_or_none()
 
-    async def get_user_by_email(self, email: str) -> UserProfile | None:
-        async with self.session_factory() as session:
-            return await self._get_user_by_email(session, email)
-
-    async def _user_exists(self, email: str) -> bool:
-        user = await self.get_user_by_email(email)
-        return user is not None
+    async def _get_user_by_phone(
+        self, session: "AsyncSession", phone_number: str
+    ) -> UserProfile | None:
+        stmt = select(UserProfile).where(UserProfile.phone_number == phone_number)
+        result = await session.exec(stmt)
+        return result.one_or_none()
 
     async def create_user(self, user_data: UserProfileCreate) -> UserProfile:
         async with self.session_factory() as session:
-            existing = await self._get_user_by_email(session, user_data.email)
-            if existing is not None:
+            existing_by_phone = await self._get_user_by_phone(
+                session, user_data.phone_number
+            )
+            if existing_by_phone is not None:
                 raise UserAlreadyExistsError(
-                    f"User with email {user_data.email} already exists"
+                    f"User with phone {user_data.phone_number} already exists"
                 )
+
+            if user_data.email:
+                existing_by_email = await self._get_user_by_email(
+                    session, user_data.email
+                )
+                if existing_by_email is not None:
+                    raise UserAlreadyExistsError(
+                        f"User with email {user_data.email} already exists"
+                    )
 
             user_data_dict = user_data.model_dump()
             new_user = UserProfile(**user_data_dict)
@@ -92,17 +102,18 @@ class UserService:
             result = await session.exec(stmt)
             return list(result.all())
 
-    async def authenticate(self, email: str, password: str) -> AuthResult:
-        user: UserProfile | None = await self.get_user_by_email(email)
-        if not user or not _verify_password(password, user.hashed_password):
-            raise InvalidCredentialsError()
+    async def authenticate(self, login_data: UserProfileLogin) -> AuthResult:
+        async with self.session_factory() as session:
+            user: UserProfile | None = None
+            if login_data.email:
+                user = await self._get_user_by_email(session, login_data.email)
+            elif login_data.phone_number:
+                user = await self._get_user_by_phone(session, login_data.phone_number)
 
-        access_token, refresh_token = self._create_tokens(
-            {
-                "user_id": str(user.id),
-                "email": user.email,
-            }
-        )
+        if not user or not _verify_password(login_data.password, user.hashed_password):
+            raise InvalidCredentialsError("Invalid credentials")
+
+        access_token, refresh_token = self._create_tokens({"user_id": str(user.id)})
 
         return AuthResult(
             user_id=str(user.id),

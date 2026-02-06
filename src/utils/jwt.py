@@ -11,7 +11,6 @@ ACCESS_TOKEN_EXPIRY = 3600
 
 class UserData(TypedDict):
     user_id: str
-    email: str
 
 
 def create_jwt_token(

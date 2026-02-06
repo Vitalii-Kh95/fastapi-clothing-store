@@ -137,6 +137,7 @@ class ProductItem(SQLModel, table=True):
     sale_price: int
     in_stock: int
     sku: str
+    version: int = Field(default=0)
 
     product_images: list["ProductImage"] = Relationship(back_populates="product_item")
     product: "Product" = Relationship(back_populates="product_items")

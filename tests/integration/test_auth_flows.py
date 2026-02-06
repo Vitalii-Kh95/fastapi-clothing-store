@@ -1,40 +1,111 @@
 import pytest
 
-from src.app.schemas import UserProfileCreate
-from src.exceptions import InvalidCredentialsError
+from src.app.schemas import UserProfileCreate, UserProfileLogin
+from src.exceptions import InvalidCredentialsError, UserAlreadyExistsError
 
 
 @pytest.fixture
 async def registered_user(user_service):
     user_data = UserProfileCreate(
-        email="test@test.com", password="password1A", given_name="John", surname="Doe"
+        email="test@test.com",
+        phone_number="+380501111111",
+        password="password1A",
+        given_name="John",
+        surname="Doe",
     )
     await user_service.create_user(user_data)
     return user_data
 
 
+async def test_create_user(user_service):
+    user_data = UserProfileCreate(
+        email="a@b.com",
+        phone_number="+380501111111",
+        password="password1A",
+        given_name="John",
+        surname="Doe",
+    )
+    user = await user_service.create_user(user_data)
+    assert user.email == user_data.email
+    assert user.phone_number == user_data.phone_number
+    assert user.given_name == user_data.given_name
+    assert user.id is not None
+
+
+async def test_create_duplicate_user_raises(user_service):
+    user_data = UserProfileCreate(
+        email="dup@test.com",
+        phone_number="+380502222222",
+        password="password1A",
+        given_name="Jane",
+        surname="Doe",
+    )
+    await user_service.create_user(user_data)
+
+    with pytest.raises(UserAlreadyExistsError):
+        await user_service.create_user(user_data)
+
+
 async def test_user_can_login(user_service, registered_user):
     result = await user_service.authenticate(
-        registered_user.email, registered_user.password
+        UserProfileLogin(email=registered_user.email, password=registered_user.password)
     )
     assert result.access_token
     assert result.refresh_token
     assert result.user_id
 
 
+async def test_user_can_login_with_phone(user_service, registered_user):
+    result = await user_service.authenticate(
+        UserProfileLogin(
+            phone_number=registered_user.phone_number,
+            password=registered_user.password,
+        )
+    )
+    assert result.access_token
+    assert result.user_id
+
+
 async def test_login_with_wrong_password_raises(user_service, registered_user):
     with pytest.raises(InvalidCredentialsError):
-        await user_service.authenticate(registered_user.email, "wrongPass1A")
+        await user_service.authenticate(
+            UserProfileLogin(email=registered_user.email, password="wrongPass1A")
+        )
 
 
 async def test_login_with_nonexistent_email_raises(user_service):
     with pytest.raises(InvalidCredentialsError):
-        await user_service.authenticate("nobody@test.com", "password1A")
+        await user_service.authenticate(
+            UserProfileLogin(email="nobody@test.com", password="password1A")
+        )
+
+
+async def test_login_with_nonexistent_phone_raises(user_service):
+    with pytest.raises(InvalidCredentialsError):
+        await user_service.authenticate(
+            UserProfileLogin(phone_number="+380502423921", password="password1A")
+        )
+
+
+async def test_login_with_insufficient_data_raises(user_service):
+    with pytest.raises(InvalidCredentialsError):
+        await user_service.authenticate(UserProfileLogin(password="password1A"))
+
+
+async def test_login_with_extra_data_raises(user_service, registered_user):
+    with pytest.raises(InvalidCredentialsError):
+        await user_service.authenticate(
+            UserProfileLogin(
+                phone_number=registered_user.phone_number,
+                email=registered_user.email,
+                password=registered_user.password,
+            )
+        )
 
 
 async def test_user_can_logout(user_service, registered_user, test_redis):
     result = await user_service.authenticate(
-        registered_user.email, registered_user.password
+        UserProfileLogin(email=registered_user.email, password=registered_user.password)
     )
     user_service.logout_from_all_devices(result.access_token)
 
@@ -48,7 +119,7 @@ async def test_refresh_after_logout_is_rejected(
     user_service, registered_user, test_redis
 ):
     result = await user_service.authenticate(
-        registered_user.email, registered_user.password
+        UserProfileLogin(email=registered_user.email, password=registered_user.password)
     )
     user_service.logout_from_all_devices(result.access_token)
 
@@ -60,7 +131,7 @@ async def test_refresh_token_returns_new_access_token(
     user_service, registered_user, test_redis
 ):
     result = await user_service.authenticate(
-        registered_user.email, registered_user.password
+        UserProfileLogin(email=registered_user.email, password=registered_user.password)
     )
     new_access_token = await user_service.refresh_token(result.refresh_token)
     assert new_access_token
@@ -68,5 +139,43 @@ async def test_refresh_token_returns_new_access_token(
 
 
 async def test_password_is_not_stored_as_plaintext(user_service, registered_user):
-    user = await user_service.get_user_by_email(registered_user.email)
+    async with user_service.session_factory() as session:
+        from sqlmodel import select
+
+        from src.models.auth import UserProfile
+
+        stmt = select(UserProfile).where(UserProfile.email == registered_user.email)
+        result = await session.exec(stmt)
+        user = result.one()
     assert user.hashed_password != registered_user.password
+
+
+async def test_list_returns_created_users(user_service):
+    await user_service.create_user(
+        UserProfileCreate(
+            email="one@test.com",
+            phone_number="+380503333333",
+            password="password1A",
+            given_name="A",
+            surname="B",
+        )
+    )
+    await user_service.create_user(
+        UserProfileCreate(
+            email="two@test.com",
+            phone_number="+380504444444",
+            password="password1A",
+            given_name="C",
+            surname="D",
+        )
+    )
+    users = await user_service.list()
+    assert len(users) == 2
+    emails = {u.email for u in users}
+    assert emails == {"one@test.com", "two@test.com"}
+
+
+async def test_data_does_not_persist_across_tests(user_service):
+    """Verify cleanup works — no leftover data from previous tests."""
+    users = await user_service.list()
+    assert users == []
