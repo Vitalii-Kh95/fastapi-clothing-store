@@ -5,7 +5,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from src.app.auth_router import auth_router
-from src.app.checkout_router import checkout_router
+
+# from src.app.checkout_router import checkout_router
 from src.database import create_db_and_tables, DEFAULT_SESSION_FACTORY
 from src.models.orders import OrderStatus
 
@@ -46,7 +47,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 # app.include_router(dummy_router)
 app.include_router(router=auth_router)
-app.include_router(router=checkout_router)
+# app.include_router(router=checkout_router)
 
 
 # @app.post("/create-checkout-session")

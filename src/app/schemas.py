@@ -15,40 +15,48 @@ class AuthResult:
     refresh_token: str
 
 
-# UserProfile
-class UserProfileBase(SQLModel):
+class VerifyCodeIn(SQLModel):
+    phone_number: str
+    code: str
     given_name: str
     surname: str
-
-
-class UserProfileLogin(SQLModel):
     email: EmailStr | None = None
-    phone_number: str | None = None
-    password: str
-
-    @field_validator("phone_number")
-    @classmethod
-    def at_least_one_identifier(cls, v: str | None, info) -> str | None:
-        email = info.data.get("email")
-        if not v and not email:
-            raise ValueError("Provide either email or phone_number")
-        return v
 
 
-class UserProfileCreate(UserProfileBase):
-    email: EmailStr | None
-    phone_number: str
-    password: str = Field(min_length=8, max_length=64)
+# UserProfile
+class UserProfileBase(SQLModel):
+    given_name: str = ""
+    surname: str = ""
 
-    @field_validator("password")
-    @classmethod
-    def password_complexity(cls, v: str) -> str:
-        # Custom logic: at least one digit and one uppercase
-        if not re.search(r"\d", v):
-            raise ValueError("Password must contain at least one digit")
-        if not re.search(r"[A-Z]", v):
-            raise ValueError("Password must contain at least one uppercase letter")
-        return v
+
+# class UserProfileLogin(SQLModel):
+#     email: EmailStr | None = None
+#     phone_number: str | None = None
+#     password: str
+#
+#     @field_validator("phone_number")
+#     @classmethod
+#     def at_least_one_identifier(cls, v: str | None, info) -> str | None:
+#         email = info.data.get("email")
+#         if not v and not email:
+#             raise ValueError("Provide either email or phone_number")
+#         return v
+
+
+# class UserProfileCreate(UserProfileBase):
+#     email: EmailStr | None
+#     phone_number: str
+#     password: str = Field(min_length=8, max_length=64)
+#
+#     @field_validator("password")
+#     @classmethod
+#     def password_complexity(cls, v: str) -> str:
+#         # Custom logic: at least one digit and one uppercase
+#         if not re.search(r"\d", v):
+#             raise ValueError("Password must contain at least one digit")
+#         if not re.search(r"[A-Z]", v):
+#             raise ValueError("Password must contain at least one uppercase letter")
+#         return v
 
 
 class UserProfileUpdate(SQLModel):
