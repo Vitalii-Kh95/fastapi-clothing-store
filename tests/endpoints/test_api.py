@@ -6,15 +6,13 @@ async def test_can_create_user(client):
         email="a@b.com",
         phone_number="+380501111111",
         password="password1A",
-        given_name="John",
-        surname="Doe",
+        full_name="John Doe",
     )
     response = await client.post("/auth/signup", json=user_data.model_dump())
     assert response.status_code == 201
     assert response.json()["email"] == user_data.email
     assert response.json()["phone_number"] == user_data.phone_number
-    assert response.json()["given_name"] == user_data.given_name
-    assert response.json()["surname"] == user_data.surname
+    assert response.json()["full_name"] == user_data.full_name
 
 
 async def test_duplicate_user_returns_403(client):
@@ -22,8 +20,7 @@ async def test_duplicate_user_returns_403(client):
         email="dup@test.com",
         phone_number="+380502222222",
         password="password1A",
-        given_name="Jane",
-        surname="Doe",
+        full_name="Jane Doe",
     )
     response = await client.post("/auth/signup", json=user_data.model_dump())
     assert response.status_code == 201
@@ -37,8 +34,7 @@ async def test_list_users_returns_created_user(client):
         email="list@test.com",
         phone_number="+380503333333",
         password="password1A",
-        given_name="Bob",
-        surname="Smith",
+        full_name="Bob Smith",
     )
     await client.post("/auth/signup", json=user_data.model_dump())
 

@@ -46,8 +46,7 @@ async def verify_code(body: VerifyCodeIn) -> dict[str, str]:
         result = await user_service.verify_and_authenticate(
             phone_number=body.phone_number,
             code=body.code,
-            given_name=body.given_name,
-            surname=body.surname,
+            full_name=body.full_name,
             email=body.email,
         )
         return {
@@ -96,7 +95,9 @@ async def get_all_users() -> list[UserProfile]:
 #         raise HTTPException(status_code=401, detail="Invalid credentials") from e
 
 
-@auth_router.get("/me", status_code=status.HTTP_200_OK, response_model=UserProfilePublic)
+@auth_router.get(
+    "/me", status_code=status.HTTP_200_OK, response_model=UserProfilePublic
+)
 async def get_me(
     access_token: Annotated[str, Depends(get_access_token)],
 ) -> UserProfile:

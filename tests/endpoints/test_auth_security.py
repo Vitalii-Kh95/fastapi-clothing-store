@@ -9,8 +9,7 @@ async def test_sql_injection_in_login_email(client):
             "email": "real@test.com",
             "phone_number": "+380501111111",
             "password": "password1A",
-            "given_name": "A",
-            "surname": "B",
+            "full_name": "A",
         },
     )
 

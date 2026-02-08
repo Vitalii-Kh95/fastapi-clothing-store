@@ -18,15 +18,13 @@ class AuthResult:
 class VerifyCodeIn(SQLModel):
     phone_number: str
     code: str
-    given_name: str
-    surname: str
+    full_name: str
     email: EmailStr | None = None
 
 
 # UserProfile
 class UserProfileBase(SQLModel):
-    given_name: str = ""
-    surname: str = ""
+    full_name: str = ""
 
 
 # class UserProfileLogin(SQLModel):
@@ -48,6 +46,7 @@ class UserProfileBase(SQLModel):
 #     phone_number: str
 #     password: str = Field(min_length=8, max_length=64)
 #
+# NOTE TO MYSELF. DON't USE FIELD VALIDATOR IF POSSIBLE. USE PYDANTIC BUILTINS
 #     @field_validator("password")
 #     @classmethod
 #     def password_complexity(cls, v: str) -> str:
@@ -60,8 +59,7 @@ class UserProfileBase(SQLModel):
 
 
 class UserProfileUpdate(SQLModel):
-    given_name: str | None = None
-    surname: str | None = None
+    full_name: str | None = None
     email: EmailStr | None = None
     phone_number: str | None = None
     password: str | None = None
@@ -100,8 +98,7 @@ class CustomerInfo(SQLModel):
     """Customer identification. Phone is primary, email for receipts."""
 
     phone_number: str
-    given_name: str
-    surname: str
+    full_name: str
     email: EmailStr | None = None
 
 

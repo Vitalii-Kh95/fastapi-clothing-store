@@ -5,7 +5,7 @@ from sqlmodel import SQLModel, Field, Relationship
 
 if TYPE_CHECKING:
     from .orders import Order
-    from .other import Country
+    from .locations import Country
 
 
 # PaymentStatus

@@ -4,8 +4,8 @@ from typing import TYPE_CHECKING
 from sqlmodel import Field, Relationship, SQLModel
 
 if TYPE_CHECKING:
+    from .locations import Address, Country
     from .orders import Order
-    from .other import Country, Region
 
 
 # ShippingStatus
@@ -27,9 +27,6 @@ class DeliveryProvider(SQLModel, table=True):
     country_links: list["DeliveryProviderCountry"] = Relationship(
         back_populates="delivery_provider"
     )
-    region_links: list["DeliveryProviderRegion"] = Relationship(
-        back_populates="delivery_provider"
-    )
     shipments: list["Shipment"] = Relationship(back_populates="delivery_provider")
 
 
@@ -45,32 +42,18 @@ class DeliveryProviderCountry(SQLModel, table=True):
     country: "Country" = Relationship(back_populates="delivery_provider_links")
 
 
-# DeliveryProviderRegion
-class DeliveryProviderRegion(SQLModel, table=True):
-    __tablename__ = "delivery_providers_regions"  # type: ignore
-    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
-    delivery_provider_id: uuid.UUID | None = Field(foreign_key="delivery_providers.id")
-    region_id: uuid.UUID | None = Field(foreign_key="regions.id")
-    active: bool
-
-    delivery_provider: DeliveryProvider = Relationship(back_populates="region_links")
-    region: "Region" = Relationship(back_populates="delivery_provider_links")
-
-
 # Shipment
 class Shipment(SQLModel, table=True):
     __tablename__ = "shipments"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     tracking_number: str
-    city: str
-    address_line_1: str
-    address_line_2: str
-    postal_code: str
     order_id: uuid.UUID | None = Field(foreign_key="orders.id")
+    address_id: uuid.UUID = Field(foreign_key="addresses.id")
     delivery_provider_id: uuid.UUID | None = Field(foreign_key="delivery_providers.id")
     shipping_status_id: uuid.UUID | None = Field(foreign_key="shipping_statuses.id")
     provider_shipment_id: str
 
     order: "Order" = Relationship(back_populates="shipments")
+    address: "Address" = Relationship(back_populates="shipments")
     delivery_provider: DeliveryProvider = Relationship(back_populates="shipments")
     shipping_status: ShippingStatus = Relationship(back_populates="shipments")

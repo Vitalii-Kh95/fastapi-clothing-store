@@ -10,8 +10,7 @@ async def registered_user(user_service):
         email="test@test.com",
         phone_number="+380501111111",
         password="password1A",
-        given_name="John",
-        surname="Doe",
+        full_name="John Doe",
     )
     await user_service.create_user(user_data)
     return user_data
@@ -22,13 +21,12 @@ async def test_create_user(user_service):
         email="a@b.com",
         phone_number="+380501111111",
         password="password1A",
-        given_name="John",
-        surname="Doe",
+        full_name="John Doe",
     )
     user = await user_service.create_user(user_data)
     assert user.email == user_data.email
     assert user.phone_number == user_data.phone_number
-    assert user.given_name == user_data.given_name
+    assert user.full_name == user_data.full_name
     assert user.id is not None
 
 
@@ -37,8 +35,7 @@ async def test_create_duplicate_user_raises(user_service):
         email="dup@test.com",
         phone_number="+380502222222",
         password="password1A",
-        given_name="Jane",
-        surname="Doe",
+        full_name="Jane Doe",
     )
     await user_service.create_user(user_data)
 
@@ -156,8 +153,7 @@ async def test_list_returns_created_users(user_service):
             email="one@test.com",
             phone_number="+380503333333",
             password="password1A",
-            given_name="A",
-            surname="B",
+            full_name="A",
         )
     )
     await user_service.create_user(
@@ -165,8 +161,7 @@ async def test_list_returns_created_users(user_service):
             email="two@test.com",
             phone_number="+380504444444",
             password="password1A",
-            given_name="C",
-            surname="D",
+            full_name="C",
         )
     )
     users = await user_service.list()

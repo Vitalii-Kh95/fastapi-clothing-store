@@ -163,8 +163,7 @@
 #     ) -> UserProfile:
 #         user = UserProfile(
 #             phone_number=customer.phone_number,
-#             given_name=customer.given_name,
-#             surname=customer.surname,
+#             full_name=customer.full_name,
 #             email=customer.email,
 #         )
 #         session.add(user)

@@ -12,6 +12,7 @@ from src.app.schemas import (
 )
 
 if TYPE_CHECKING:
+    from .locations import Address
     from .orders import Order
     from .products import ProductReview
 
@@ -47,11 +48,12 @@ class UserProfile(UserProfileBase, table=True):
     groups: list["Group"] = Relationship(
         back_populates="users", link_model=UserProfileGroup
     )
+    addresses: list["Address"] = Relationship(back_populates="user_profile")
     orders: list["Order"] = Relationship(back_populates="user_profile")
     reviews: list["ProductReview"] = Relationship(back_populates="user_profile")
 
     def __repr__(self):
-        return f"UserProfile(email={self.email}, given_name={self.given_name}, surname={self.surname}, sign_up_date={self.sign_up_date})"
+        return f"UserProfile(email={self.email}, full_name={self.full_name}, sign_up_date={self.sign_up_date})"
 
 
 # UserPhone

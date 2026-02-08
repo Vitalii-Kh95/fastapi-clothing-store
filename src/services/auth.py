@@ -99,8 +99,7 @@ class UserService:
         self,
         phone_number: str,
         code: str,
-        given_name: str,
-        surname: str,
+        full_name: str,
         email: str | None = None,
     ) -> AuthResult:
         if not check_verification_code(phone_number, code):
@@ -111,14 +110,12 @@ class UserService:
             if user is None:
                 user = UserProfile(
                     phone_number=phone_number,
-                    given_name=given_name,
-                    surname=surname,
+                    full_name=full_name,
                     email=email,
                 )
                 session.add(user)
             else:
-                user.given_name = given_name
-                user.surname = surname
+                user.full_name = full_name
                 user.email = email
             await session.commit()
             await session.refresh(user)

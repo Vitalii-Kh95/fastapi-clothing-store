@@ -7,7 +7,7 @@ from .auth import (  # noqa: F401
     UserProfileGroup,
 )
 from .orders import Order, OrderLine, OrderStatus  # noqa: F401
-from .other import Country, Region  # noqa: F401
+from .locations import Address, Country  # noqa: F401
 from .payments import (  # noqa: F401
     PaymentAttempt,
     PaymentProvider,
@@ -30,7 +30,7 @@ from .products import (  # noqa: F401
 from .shipments import (  # noqa: F401
     DeliveryProvider,
     DeliveryProviderCountry,
-    DeliveryProviderRegion,
     Shipment,
     ShippingStatus,
 )
+
