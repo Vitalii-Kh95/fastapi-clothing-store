@@ -53,8 +53,8 @@ class ProductCategory(SQLModel, table=True):
     category_image: str
     category_description: str
     size_category_id: uuid.UUID = Field(foreign_key="size_categories.id")
-    parent_category_id: uuid.UUID = Field(
-        foreign_key="product_categories.id", nullable=True
+    parent_category_id: uuid.UUID | None = Field(
+        default=None, foreign_key="product_categories.id", nullable=True
     )
 
     product_categories: list["ProductCategory"] = Relationship(

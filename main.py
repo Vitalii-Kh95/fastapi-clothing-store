@@ -1,19 +1,16 @@
 # import os
 from contextlib import asynccontextmanager
 
-# import stripe
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from src.app.auth_router import auth_router
-
-# from src.app.checkout_router import checkout_router
-from src.database import create_db_and_tables, DEFAULT_SESSION_FACTORY
+from src.app.checkout_router import checkout_router
+from src.app.products_router import products_router
+from src.database import DEFAULT_SESSION_FACTORY, create_db_and_tables
 from src.models.orders import OrderStatus
 
 # from src.dummy.routes import dummy_router
-
-# stripe.api_key = os.environ["STRIPE_SECRET_KEY"]
-
 
 # def fetch_payment_link():
 #     payment_link = stripe.PaymentLink.create(
@@ -47,7 +44,14 @@ async def lifespan(app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 # app.include_router(dummy_router)
 app.include_router(router=auth_router)
-# app.include_router(router=checkout_router)
+app.include_router(router=checkout_router)
+app.include_router(router=products_router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 # @app.post("/create-checkout-session")

@@ -3,8 +3,10 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from pydantic import EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlmodel import SQLModel
+from fastapi import Query
+from uuid import UUID
 
 
 # -------------------- Auth ---------------
@@ -13,6 +15,53 @@ class AuthResult:
     user_id: str
     access_token: str
     refresh_token: str
+
+
+class ProductFilters:
+    def __init__(
+        self,
+        name: str | None = None,
+        category_id: UUID | None = None,
+        color: list[str] = Query(default=[]),
+        brand_id: list[UUID] = Query(default=[]),
+        min_price: int | None = None,
+        max_price: int | None = None,
+        in_stock: bool | None = None,
+        min_rating: float | None = None,
+    ):
+        self.name = name
+        self.category_id = category_id
+        self.colors = color
+        self.brand_ids = brand_id
+        self.min_price = min_price
+        self.max_price = max_price
+        self.in_stock = in_stock
+        self.min_rating = min_rating
+
+
+class PaginationParams:
+    def __init__(self, page: int = 1, page_size: int = 20):
+        self.page = page
+        self.page_size = page_size
+
+
+# ── Product output schema ─────────────────────────────────────────────────────
+# Returned by both SQLProductRepository and any future ES/other repo.
+# Flat and denormalized — no ORM objects, no raw DB rows.
+class ProductReadModel(BaseModel):
+    id: UUID
+    name: str
+    description: str
+    brand_id: UUID
+    brand: str
+    category_id: UUID
+    category: str
+    colors: list[str]
+    sizes: list[str]
+    min_price: int
+    in_stock: bool
+    avg_rating: float | None
+    about: dict
 
 
 class VerifyCodeIn(SQLModel):
