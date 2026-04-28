@@ -6,47 +6,11 @@ from httpx import ASGITransport, AsyncClient
 
 from src.app.products_router import get_product_service, products_router
 from src.app.schemas import ProductFilters, ProductReadModel
+from src.repositories.products import SQLProductRepository
 from src.services.products import ProductService
 
-
-# ── Fake repository ───────────────────────────────────────────────────────────
-
-class FakeProductRepository:
-    def __init__(self):
-        self.products: list[ProductReadModel] = []
-
-    async def search(
-        self, filters: ProductFilters, limit: int, offset: int
-    ) -> list[ProductReadModel]:
-        results = list(self.products)
-
-        if filters.name:
-            results = [p for p in results if filters.name.lower() in p.name.lower()]
-        if filters.category_id:
-            results = [p for p in results if p.category_id == filters.category_id]
-        if filters.brand_ids:
-            results = [p for p in results if p.brand_id in filters.brand_ids]
-        if filters.colors:
-            results = [p for p in results if any(c in p.colors for c in filters.colors)]
-        if filters.min_price is not None:
-            results = [p for p in results if p.min_price >= filters.min_price]
-        if filters.max_price is not None:
-            results = [p for p in results if p.min_price <= filters.max_price]
-        if filters.in_stock:
-            results = [p for p in results if p.in_stock]
-        if filters.min_rating is not None:
-            results = [
-                p for p in results
-                if p.avg_rating is not None and p.avg_rating >= filters.min_rating
-            ]
-
-        return results[offset : offset + limit]
-
-    async def get_by_id(self, product_id: UUID) -> ProductReadModel | None:
-        return next((p for p in self.products if p.id == product_id), None)
-
-
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
 
 def make_product(**kwargs) -> ProductReadModel:
     return ProductReadModel(
@@ -71,28 +35,29 @@ def make_product(**kwargs) -> ProductReadModel:
 
 @pytest.fixture
 async def products_client():
-    repo = FakeProductRepository()
+
     app = FastAPI()
     app.include_router(products_router)
-    app.dependency_overrides[get_product_service] = lambda: ProductService(repo)
+    app.dependency_overrides[get_product_service] = lambda: ProductService()
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://x"
     ) as client:
-        yield client, repo
+        yield client
 
 
 # ── Tests: basic ─────────────────────────────────────────────────────────────
 
+
 async def test_empty_list(products_client):
-    client, _ = products_client
+    client = products_client
     response = await client.get("/products")
     assert response.status_code == 200
     assert response.json() == []
 
 
 async def test_returns_all_products(products_client):
-    client, repo = products_client
+    client = products_client
     repo.products = [make_product(name="Shirt"), make_product(name="Pants")]
     response = await client.get("/products")
     assert response.status_code == 200
@@ -100,6 +65,7 @@ async def test_returns_all_products(products_client):
 
 
 # ── Tests: filters ────────────────────────────────────────────────────────────
+
 
 async def test_filter_by_name(products_client):
     client, repo = products_client
@@ -239,6 +205,7 @@ async def test_filter_by_min_rating(products_client):
 
 
 # ── Tests: pagination ─────────────────────────────────────────────────────────
+
 
 async def test_pagination_default_page_size(products_client):
     client, repo = products_client

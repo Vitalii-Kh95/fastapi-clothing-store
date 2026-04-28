@@ -1,7 +1,9 @@
+from collections import defaultdict
 from typing import Protocol
 from uuid import UUID
 
-from sqlalchemy import distinct, func, select
+from sqlalchemy import func
+from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from src.app.schemas import ProductFilters, ProductReadModel
@@ -38,88 +40,115 @@ class SQLProductRepository:
         offset: int,
     ) -> list[ProductReadModel]:
         stmt = (
-            select(
-                Product.id,
-                Product.name,
-                Product.description,
-                Product.about,
-                Product.brand_id,
-                Brand.name.label("brand"),
-                Product.product_category.label("category_id"),
-                ProductCategory.category_name.label("category"),
-                func.array_agg(distinct(ProductColor.color_name)).label("colors"),
-                func.array_agg(distinct(ProductSize.size_name)).label("sizes"),
-                func.min(ProductItem.sale_price).label("min_price"),
-                func.bool_or(ProductItem.in_stock > 0).label("in_stock"),
-                func.avg(ProductReview.rating).label("avg_rating"),
+            select(  # type: ignore[call-overload]
+                col(Product.id),
+                col(Product.name),
+                col(Product.description),
+                col(Product.about),
+                col(Product.brand_id),
+                col(Brand.name).label("brand"),
+                col(Product.product_category).label("category_id"),
+                col(ProductCategory.category_name).label("category"),
+                func.min(col(ProductItem.sale_price)).label("min_price"),
+                func.max(col(ProductItem.in_stock)).label("max_in_stock"),
+                func.avg(col(ProductReview.rating)).label("avg_rating"),
             )
-            .join(Brand, Brand.id == Product.brand_id)
-            .join(ProductCategory, ProductCategory.id == Product.product_category)
-            .join(ProductItem, ProductItem.product_id == Product.id)
-            .join(ProductColor, ProductColor.id == ProductItem.color_id)
-            .join(ProductSize, ProductSize.id == ProductItem.size_id)
-            .outerjoin(ProductReview, ProductReview.product_id == Product.id)
+            .join(Brand, col(Brand.id) == col(Product.brand_id))
+            .join(ProductCategory, col(ProductCategory.id) == col(Product.product_category))
+            .join(ProductItem, col(ProductItem.product_id) == col(Product.id))
+            .outerjoin(ProductReview, col(ProductReview.product_id) == col(Product.id))
             .group_by(
-                Product.id,
-                Product.brand_id,
-                Brand.name,
-                Product.product_category,
-                ProductCategory.category_name,
+                col(Product.id),
+                col(Product.name),
+                col(Product.description),
+                col(Product.about),
+                col(Product.brand_id),
+                col(Brand.name),
+                col(Product.product_category),
+                col(ProductCategory.category_name),
             )
         )
 
-        # --- filters applied at product level (WHERE before GROUP BY) ---
-
         if filters.name:
-            stmt = stmt.where(Product.name.ilike(f"%{filters.name}%"))
+            stmt = stmt.where(col(Product.name).ilike(f"%{filters.name}%"))
 
         if filters.category_id:
-            stmt = stmt.where(Product.product_category == filters.category_id)
+            stmt = stmt.where(col(Product.product_category) == filters.category_id)
 
         if filters.brand_ids:
-            stmt = stmt.where(Product.brand_id.in_(filters.brand_ids))
-
-        # Subqueries for item-level filters: they decide which products qualify
-        # without touching the main join, so aggregated colors/sizes stay complete.
+            stmt = stmt.where(col(Product.brand_id).in_(filters.brand_ids))
 
         if filters.colors:
             color_subq = (
-                select(ProductItem.product_id)
-                .join(ProductColor, ProductColor.id == ProductItem.color_id)
-                .where(ProductColor.color_name.in_(filters.colors))
+                select(col(ProductItem.product_id))
+                .join(ProductColor, col(ProductColor.id) == col(ProductItem.color_id))
+                .where(col(ProductColor.color_name).in_(filters.colors))
             )
-            stmt = stmt.where(Product.id.in_(color_subq))
+            stmt = stmt.where(col(Product.id).in_(color_subq))
 
         if filters.min_price is not None or filters.max_price is not None:
-            price_subq = select(ProductItem.product_id)
+            price_subq = select(col(ProductItem.product_id))
             if filters.min_price is not None:
-                price_subq = price_subq.where(ProductItem.sale_price >= filters.min_price)
+                price_subq = price_subq.where(col(ProductItem.sale_price) >= filters.min_price)
             if filters.max_price is not None:
-                price_subq = price_subq.where(ProductItem.sale_price <= filters.max_price)
-            stmt = stmt.where(Product.id.in_(price_subq))
+                price_subq = price_subq.where(col(ProductItem.sale_price) <= filters.max_price)
+            stmt = stmt.where(col(Product.id).in_(price_subq))
 
         if filters.in_stock:
             stock_subq = (
-                select(ProductItem.product_id)
-                .where(ProductItem.in_stock > 0)
+                select(col(ProductItem.product_id))
+                .where(col(ProductItem.in_stock) > 0)
             )
-            stmt = stmt.where(Product.id.in_(stock_subq))
-
-        # --- filters on aggregated values (HAVING after GROUP BY) ---
+            stmt = stmt.where(col(Product.id).in_(stock_subq))
 
         if filters.min_rating is not None:
-            stmt = stmt.having(func.avg(ProductReview.rating) >= filters.min_rating)
+            stmt = stmt.having(func.avg(col(ProductReview.rating)) >= filters.min_rating)
 
         stmt = stmt.limit(limit).offset(offset)
 
-        result = await self._session.execute(stmt)
-        return [_row_to_model(row) for row in result.all()]
+        rows = (await self._session.execute(stmt)).all()
+
+        if not rows:
+            return []
+
+        product_ids = [row.id for row in rows]
+
+        color_rows = (
+            await self._session.execute(
+                select(col(ProductItem.product_id), col(ProductColor.color_name))
+                .join(ProductColor, col(ProductColor.id) == col(ProductItem.color_id))
+                .where(col(ProductItem.product_id).in_(product_ids))
+                .distinct()
+            )
+        ).all()
+
+        size_rows = (
+            await self._session.execute(
+                select(col(ProductItem.product_id), col(ProductSize.size_name))
+                .join(ProductSize, col(ProductSize.id) == col(ProductItem.size_id))
+                .where(col(ProductItem.product_id).in_(product_ids))
+                .distinct()
+            )
+        ).all()
+
+        colors_by_product: dict[UUID, list[str]] = defaultdict(list)
+        for row in color_rows:
+            colors_by_product[row.product_id].append(row.color_name)
+
+        sizes_by_product: dict[UUID, list[str]] = defaultdict(list)
+        for row in size_rows:
+            sizes_by_product[row.product_id].append(row.size_name)
+
+        return [
+            _row_to_model(row, colors_by_product[row.id], sizes_by_product[row.id])
+            for row in rows
+        ]
 
     async def get_by_id(self, product_id: UUID) -> ProductReadModel | None:
         raise NotImplementedError
 
 
-def _row_to_model(row) -> ProductReadModel:
+def _row_to_model(row, colors: list[str], sizes: list[str]) -> ProductReadModel:
     return ProductReadModel(
         id=row.id,
         name=row.name,
@@ -128,10 +157,10 @@ def _row_to_model(row) -> ProductReadModel:
         brand=row.brand,
         category_id=row.category_id,
         category=row.category,
-        colors=row.colors or [],
-        sizes=row.sizes or [],
+        colors=colors,
+        sizes=sizes,
         min_price=row.min_price,
-        in_stock=row.in_stock or False,
+        in_stock=(row.max_in_stock or 0) > 0,
         avg_rating=row.avg_rating,
         about=row.about or {},
     )

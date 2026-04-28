@@ -3,7 +3,8 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import jwt
-from passlib.hash import pbkdf2_sha256
+
+# from passlib.hash import pbkdf2_sha256
 from sqlmodel import select
 
 from ..app.schemas import AuthResult

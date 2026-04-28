@@ -6,6 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from src.database import DEFAULT_SESSION_FACTORY
 from src.repositories.products import SQLProductRepository
 from src.services.products import ProductService
+
 from .schemas import PaginationParams, ProductFilters, ProductReadModel
 
 products_router: APIRouter = APIRouter(prefix="/products", tags=["products"])
@@ -19,7 +20,7 @@ async def get_session() -> AsyncGenerator[AsyncSession, None]:
 def get_product_service(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> ProductService:
-    return ProductService(SQLProductRepository(session))
+    return ProductService()
 
 
 @products_router.get("")
