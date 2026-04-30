@@ -20,6 +20,7 @@ from factory.base import Factory
 from factory.declarations import LazyAttribute, LazyFunction, Sequence
 from faker import Faker
 
+from src.models.auth import UserProfile
 from src.models.products import (
     Brand,
     Product,
@@ -27,6 +28,7 @@ from src.models.products import (
     ProductColor,
     ProductImage,
     ProductItem,
+    ProductReview,
     ProductSize,
     SizeCategory,
     Supplier,
@@ -149,3 +151,22 @@ class SupplyBatchFactory(Factory):
     quantity_remaining = LazyAttribute(lambda o: o.quantity_received)
     product_item_id = LazyFunction(uuid.uuid4)
     supplier_id = LazyFunction(uuid.uuid4)
+
+
+class UserProfileFactory(Factory):
+    class Meta:  # type: ignore
+        model = UserProfile
+
+    full_name = LazyFunction(lambda: fake.name())
+    phone_number = Sequence(lambda n: f"+1{n:010d}")
+
+
+class ProductReviewFactory(Factory):
+    class Meta:  # type: ignore
+        model = ProductReview
+
+    rating = LazyFunction(lambda: fake.random_int(min=1, max=5))
+    text = LazyFunction(lambda: fake.sentence())
+    created_at = LazyFunction(lambda: datetime.now(timezone.utc))
+    user_profile_id = LazyFunction(uuid.uuid4)
+    product_id = LazyFunction(uuid.uuid4)

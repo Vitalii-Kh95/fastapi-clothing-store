@@ -1,70 +1,64 @@
-from datetime import datetime, timezone
 from uuid import UUID
 
 import pytest
-from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
 
-from src.app.products_router import get_product_service, products_router
-from src.models.auth import UserProfile
-from src.models.products import (
-    Brand,
-    Product,
-    ProductCategory,
-    ProductColor,
-    ProductItem,
-    ProductReview,
-    ProductSize,
-    SizeCategory,
+from src.models.products import Product
+from tests.factories import (
+    BrandFactory,
+    ProductCategoryFactory,
+    ProductColorFactory,
+    ProductFactory,
+    ProductItemFactory,
+    ProductReviewFactory,
+    ProductSizeFactory,
+    SizeCategoryFactory,
+    UserProfileFactory,
 )
-from src.services.products import ProductService
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 
 async def make_product(session_factory, **kwargs) -> Product:
     async with session_factory() as session:
-        size_cat = SizeCategory(name="General")
+        size_cat = SizeCategoryFactory()
         session.add(size_cat)
         await session.flush()
 
-        brand = Brand(name=kwargs.get("brand_name", "Test Brand"), description="")
-        category = ProductCategory(
-            category_name=kwargs.get("category_name", "Test Category"),
-            category_image="",
-            category_description="",
-            size_category_id=size_cat.id,
+        brand = BrandFactory(
+            **{"name": kwargs["brand_name"]} if "brand_name" in kwargs else {}
         )
-        color = ProductColor(
-            color_name=kwargs.get("color_name", "black"),
-            color_code="#000000",
-            sort_order=1,
-        )
-        size = ProductSize(
-            size_name=kwargs.get("size_name", "M"),
-            sort_order=1,
+        category = ProductCategoryFactory(
             size_category_id=size_cat.id,
+            **{"category_name": kwargs["category_name"]}
+            if "category_name" in kwargs
+            else {},
+        )
+        color = ProductColorFactory(
+            **{"color_name": kwargs["color_name"]} if "color_name" in kwargs else {}
+        )
+        size = ProductSizeFactory(
+            size_category_id=size_cat.id,
+            **{"size_name": kwargs["size_name"]} if "size_name" in kwargs else {},
         )
         session.add_all([brand, category, color, size])
         await session.flush()
 
-        product = Product(
-            name=kwargs.get("name", "Test Product"),
-            description="A description",
+        product = ProductFactory(
             brand_id=brand.id,
             product_category=category.id,
+            **{"name": kwargs["name"]} if "name" in kwargs else {},
         )
         session.add(product)
         await session.flush()
 
-        session.add(ProductItem(
-            product_id=product.id,
-            color_id=color.id,
-            size_id=size.id,
-            sale_price=kwargs.get("sale_price", 2000),
-            in_stock=kwargs.get("in_stock", 1),
-            sku=f"SKU-{product.id}",
-        ))
+        session.add(
+            ProductItemFactory(
+                product_id=product.id,
+                color_id=color.id,
+                size_id=size.id,
+                **{k: kwargs[k] for k in ("sale_price", "in_stock") if k in kwargs},
+            )
+        )
         await session.commit()
         await session.refresh(product)
         return product
@@ -72,31 +66,18 @@ async def make_product(session_factory, **kwargs) -> Product:
 
 async def add_review(session_factory, product_id: UUID, rating: int) -> None:
     async with session_factory() as session:
-        user = UserProfile(phone_number=f"+{product_id.int % 10**11}", full_name="Reviewer")
+        user = UserProfileFactory()
         session.add(user)
         await session.flush()
 
-        session.add(ProductReview(
-            rating=rating,
-            text="review text",
-            created_at=datetime.now(timezone.utc),
-            user_profile_id=user.id,
-            product_id=product_id,
-        ))
+        session.add(
+            ProductReviewFactory(
+                user_profile_id=user.id,
+                product_id=product_id,
+                rating=rating,
+            )
+        )
         await session.commit()
-
-
-# ── Fixture ───────────────────────────────────────────────────────────────────
-
-
-@pytest.fixture
-async def products_client(session_factory):
-    app = FastAPI()
-    app.include_router(products_router)
-    app.dependency_overrides[get_product_service] = lambda: ProductService(session_factory)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://x") as client:
-        yield client, session_factory
 
 
 # ── Tests: basic ──────────────────────────────────────────────────────────────
@@ -106,6 +87,7 @@ async def test_empty_list(products_client):
     client, _ = products_client
     response = await client.get("/products")
     assert response.status_code == 200
+    # Should I actualle give emty response instead of instructions though?
     assert response.json() == []
 
 
@@ -219,6 +201,8 @@ async def test_filter_by_min_rating(products_client):
     great = await make_product(sf, name="Great")
     ok = await make_product(sf, name="OK")
     await make_product(sf, name="No Reviews")
+
+    assert great.id is not None and ok.id is not None
     await add_review(sf, great.id, rating=5)
     await add_review(sf, ok.id, rating=3)
     data = (await client.get("/products?min_rating=4.0")).json()

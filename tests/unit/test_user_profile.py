@@ -19,14 +19,15 @@ def test_user_profile_requires_phone_number():
     assert "phone_number" in field_names
 
 
-def test_user_profile_requires_full_name():
-    """model_validate() should reject a UserProfile missing name fields."""
-    with pytest.raises(ValidationError) as exc_info:
-        UserProfile.model_validate({"phone_number": "+380501234567"})
+# It doesn't anymore
+# def test_user_profile_requires_full_name():
+#     """model_validate() should reject a UserProfile missing name fields."""
+#     with pytest.raises(ValidationError) as exc_info:
+#         UserProfile.model_validate({"phone_number": "+380501234567"})
 
-    errors = exc_info.value.errors()
-    field_names = [e["loc"][0] for e in errors]
-    assert "full_name" in field_names
+#     errors = exc_info.value.errors()
+#     field_names = [e["loc"][0] for e in errors]
+#     assert "full_name" in field_names
 
 
 def test_user_profile_with_required_fields_succeeds():

@@ -1,11 +1,14 @@
+"""
+Fixtures scoped to tests/integration/.
+
+user_service
+    A real UserService backed by the test session_factory. Use this to call
+    service methods directly without going through HTTP, which is the point
+    of integration tests.
+    DB cleanup happens automatically because session_factory depends on _cleanup.
+"""
 import pytest
 from src.services.auth import UserService
-
-
-@pytest.fixture(autouse=True)
-async def _db_cleanup(_cleanup):
-    """Auto-apply DB cleanup for all tests in this package."""
-    pass
 
 
 @pytest.fixture
