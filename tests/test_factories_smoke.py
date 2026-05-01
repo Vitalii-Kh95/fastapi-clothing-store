@@ -11,7 +11,7 @@ from tests.utils.db_helpers import (
 
 
 @pytest.fixture
-async def session(session_factory, _cleanup):
+async def session(session_factory):
     async with session_factory() as s:
         yield s
 

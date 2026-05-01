@@ -28,6 +28,8 @@ class Product(SQLModel, table=True):
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     name: str
     description: str
+    gender: str | None = Field(default=None)
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
     about: dict[Any, Any] = Field(sa_column=Column(JSON), default_factory=dict)
     product_category: uuid.UUID = Field(foreign_key="product_categories.id")
@@ -50,8 +52,8 @@ class ProductCategory(SQLModel, table=True):
     __tablename__ = "product_categories"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     category_name: str
-    category_image: str
-    category_description: str
+    category_image: str | None = Field(default=None)
+    category_description: str | None = Field(default=None)
     size_category_id: uuid.UUID = Field(foreign_key="size_categories.id")
     parent_category_id: uuid.UUID | None = Field(
         default=None, foreign_key="product_categories.id", nullable=True
@@ -135,6 +137,7 @@ class ProductItem(SQLModel, table=True):
     color_id: uuid.UUID = Field(foreign_key="product_colors.id")
     size_id: uuid.UUID = Field(foreign_key="product_sizes.id")
     sale_price: int
+    original_price: int | None = Field(default=None)
     in_stock: int
     sku: str
     version: int = Field(default=0)

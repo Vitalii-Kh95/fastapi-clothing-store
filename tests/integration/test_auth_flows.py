@@ -1,177 +1,133 @@
-# I switched to creating user using phone number
-# import pytest
+"""
+Integration tests for UserService.
 
-# from src.app.schemas import UserProfileCreate, UserProfileLogin
-# from src.exceptions import InvalidCredentialsError, UserAlreadyExistsError
+Tests call service methods directly — no HTTP layer — to verify the auth
+business logic in isolation. Twilio calls are patched: we test our code's
+response to valid/invalid verification outcomes, not the SMS provider itself.
 
+Redis-dependent tests (logout, token revocation) use the test_redis fixture,
+which swaps in db=1 and flushes it after each test.
+"""
+from unittest.mock import patch
 
-# @pytest.fixture
-# async def registered_user(user_service):
-#     user_data = UserProfileCreate(
-#         email="test@test.com",
-#         phone_number="+380501111111",
-#         password="password1A",
-#         full_name="John Doe",
-#     )
-#     await user_service.create_user(user_data)
-#     return user_data
+import jwt
+import pytest
 
+from src.exceptions import InvalidCredentialsError
+from src.utils.jwt import decode_token
 
-# async def test_create_user(user_service):
-#     user_data = UserProfileCreate(
-#         email="a@b.com",
-#         phone_number="+380501111111",
-#         password="password1A",
-#         full_name="John Doe",
-#     )
-#     user = await user_service.create_user(user_data)
-#     assert user.email == user_data.email
-#     assert user.phone_number == user_data.phone_number
-#     assert user.full_name == user_data.full_name
-#     assert user.id is not None
+PHONE = "+380501111111"
+NAME = "John Doe"
+EMAIL = "john@example.com"
+
+valid_code = patch("src.services.auth.check_verification_code", return_value=True)
+invalid_code = patch("src.services.auth.check_verification_code", return_value=False)
 
 
-# async def test_create_duplicate_user_raises(user_service):
-#     user_data = UserProfileCreate(
-#         email="dup@test.com",
-#         phone_number="+380502222222",
-#         password="password1A",
-#         full_name="Jane Doe",
-#     )
-#     await user_service.create_user(user_data)
-
-#     with pytest.raises(UserAlreadyExistsError):
-#         await user_service.create_user(user_data)
+# ── verify_and_authenticate ────────────────────────────────────────────────────
 
 
-# async def test_user_can_login(user_service, registered_user):
-#     result = await user_service.authenticate(
-#         UserProfileLogin(email=registered_user.email, password=registered_user.password)
-#     )
-#     assert result.access_token
-#     assert result.refresh_token
-#     assert result.user_id
+async def test_invalid_code_raises(user_service):
+    with invalid_code:
+        with pytest.raises(InvalidCredentialsError):
+            await user_service.verify_and_authenticate(PHONE, "wrong", NAME)
 
 
-# async def test_user_can_login_with_phone(user_service, registered_user):
-#     result = await user_service.authenticate(
-#         UserProfileLogin(
-#             phone_number=registered_user.phone_number,
-#             password=registered_user.password,
-#         )
-#     )
-#     assert result.access_token
-#     assert result.user_id
+async def test_creates_new_user_on_first_login(user_service):
+    with valid_code:
+        result = await user_service.verify_and_authenticate(PHONE, "123456", NAME, EMAIL)
 
+    assert result.user_id
+    assert result.access_token
+    assert result.refresh_token
 
-# async def test_login_with_wrong_password_raises(user_service, registered_user):
-#     with pytest.raises(InvalidCredentialsError):
-#         await user_service.authenticate(
-#             UserProfileLogin(email=registered_user.email, password="wrongPass1A")
-#         )
-
-
-# async def test_login_with_nonexistent_email_raises(user_service):
-#     with pytest.raises(InvalidCredentialsError):
-#         await user_service.authenticate(
-#             UserProfileLogin(email="nobody@test.com", password="password1A")
-#         )
-
-
-# async def test_login_with_nonexistent_phone_raises(user_service):
-#     with pytest.raises(InvalidCredentialsError):
-#         await user_service.authenticate(
-#             UserProfileLogin(phone_number="+380502423921", password="password1A")
-#         )
-
-
-# async def test_login_with_insufficient_data_raises(user_service):
-#     with pytest.raises(InvalidCredentialsError):
-#         await user_service.authenticate(UserProfileLogin(password="password1A"))
-
-
-# async def test_login_with_extra_data_raises(user_service, registered_user):
-#     with pytest.raises(InvalidCredentialsError):
-#         await user_service.authenticate(
-#             UserProfileLogin(
-#                 phone_number=registered_user.phone_number,
-#                 email=registered_user.email,
-#                 password=registered_user.password,
-#             )
-#         )
-
-
-# async def test_user_can_logout(user_service, registered_user, test_redis):
-#     result = await user_service.authenticate(
-#         UserProfileLogin(email=registered_user.email, password=registered_user.password)
-#     )
-#     user_service.logout_from_all_devices(result.access_token)
-
-#     assert user_service.is_token_revoked(
-#         user_id=result.user_id,
-#         token_issued_at=0,  # any token issued before logout should be revoked
-#     )
-
-
-# async def test_refresh_after_logout_is_rejected(
-#     user_service, registered_user, test_redis
-# ):
-#     result = await user_service.authenticate(
-#         UserProfileLogin(email=registered_user.email, password=registered_user.password)
-#     )
-#     user_service.logout_from_all_devices(result.access_token)
-
-#     with pytest.raises(Exception):
-#         await user_service.refresh_token(result.refresh_token)
-
-
-# async def test_refresh_token_returns_new_access_token(
-#     user_service, registered_user, test_redis
-# ):
-#     result = await user_service.authenticate(
-#         UserProfileLogin(email=registered_user.email, password=registered_user.password)
-#     )
-#     new_access_token = await user_service.refresh_token(result.refresh_token)
-#     assert new_access_token
-#     assert new_access_token != result.access_token
-
-
-# async def test_password_is_not_stored_as_plaintext(user_service, registered_user):
-#     async with user_service.session_factory() as session:
-#         from sqlmodel import select
-
-#         from src.models.auth import UserProfile
-
-#         stmt = select(UserProfile).where(UserProfile.email == registered_user.email)
-#         result = await session.exec(stmt)
-#         user = result.one()
-#     assert user.hashed_password != registered_user.password
-
-
-# async def test_list_returns_created_users(user_service):
-#     await user_service.create_user(
-#         UserProfileCreate(
-#             email="one@test.com",
-#             phone_number="+380503333333",
-#             password="password1A",
-#             full_name="A",
-#         )
-#     )
-#     await user_service.create_user(
-#         UserProfileCreate(
-#             email="two@test.com",
-#             phone_number="+380504444444",
-#             password="password1A",
-#             full_name="C",
-#         )
-#     )
-#     users = await user_service.list()
-#     assert len(users) == 2
-#     emails = {u.email for u in users}
-#     assert emails == {"one@test.com", "two@test.com"}
-
-
-async def test_data_does_not_persist_across_tests(user_service):
-    """Verify cleanup works — no leftover data from previous tests."""
     users = await user_service.list()
-    assert users == []
+    assert len(users) == 1
+    assert users[0].phone_number == PHONE
+    assert users[0].full_name == NAME
+    assert users[0].email == EMAIL
+
+
+async def test_updates_existing_user_on_second_login(user_service):
+    with valid_code:
+        await user_service.verify_and_authenticate(PHONE, "123456", "Old Name")
+        await user_service.verify_and_authenticate(PHONE, "123456", "New Name", EMAIL)
+
+    users = await user_service.list()
+    assert len(users) == 1
+    assert users[0].full_name == "New Name"
+    assert users[0].email == EMAIL
+
+
+# ── get_me ─────────────────────────────────────────────────────────────────────
+
+
+async def test_get_me_returns_correct_user(user_service):
+    with valid_code:
+        auth = await user_service.verify_and_authenticate(PHONE, "123456", NAME)
+
+    user = await user_service.get_me(auth.access_token)
+    assert str(user.id) == auth.user_id
+    assert user.phone_number == PHONE
+
+
+async def test_get_me_rejects_invalid_token(user_service):
+    with pytest.raises(jwt.PyJWTError):
+        await user_service.get_me("not.a.token")
+
+
+# ── list ────────────────────────────────────────────────────────────────────────
+
+
+async def test_list_empty_by_default(user_service):
+    assert await user_service.list() == []
+
+
+async def test_list_returns_all_users(user_service):
+    with valid_code:
+        await user_service.verify_and_authenticate("+380501111111", "123456", "User One")
+        await user_service.verify_and_authenticate("+380502222222", "123456", "User Two")
+
+    assert len(await user_service.list()) == 2
+
+
+# ── refresh_token ───────────────────────────────────────────────────────────────
+
+
+async def test_refresh_token_issues_new_access_token(user_service):
+    with valid_code:
+        auth = await user_service.verify_and_authenticate(PHONE, "123456", NAME)
+
+    new_token = await user_service.refresh_token(auth.refresh_token)
+    assert decode_token(new_token)["refresh"] is False
+
+
+async def test_refresh_token_rejects_access_token(user_service):
+    with valid_code:
+        auth = await user_service.verify_and_authenticate(PHONE, "123456", NAME)
+
+    with pytest.raises(jwt.InvalidSignatureError):
+        await user_service.refresh_token(auth.access_token)
+
+
+# ── logout ──────────────────────────────────────────────────────────────────────
+
+
+@pytest.mark.usefixtures("test_redis")
+async def test_token_valid_before_logout(user_service):
+    with valid_code:
+        auth = await user_service.verify_and_authenticate(PHONE, "123456", NAME)
+
+    iat = decode_token(auth.access_token)["iat"]
+    assert not user_service.is_token_revoked(user_id=auth.user_id, token_issued_at=iat)
+
+
+@pytest.mark.usefixtures("test_redis")
+async def test_token_revoked_after_logout(user_service):
+    with valid_code:
+        auth = await user_service.verify_and_authenticate(PHONE, "123456", NAME)
+
+    user_service.logout_from_all_devices(auth.access_token)
+
+    iat = decode_token(auth.access_token)["iat"]
+    assert user_service.is_token_revoked(user_id=auth.user_id, token_issued_at=iat)

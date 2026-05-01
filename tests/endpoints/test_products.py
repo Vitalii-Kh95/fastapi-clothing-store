@@ -1,7 +1,5 @@
 from uuid import UUID
 
-import pytest
-
 from src.models.products import Product
 from tests.factories import (
     BrandFactory,
@@ -83,128 +81,114 @@ async def add_review(session_factory, product_id: UUID, rating: int) -> None:
 # ── Tests: basic ──────────────────────────────────────────────────────────────
 
 
-async def test_empty_list(products_client):
-    client, _ = products_client
+async def test_empty_list(client):
     response = await client.get("/products")
     assert response.status_code == 200
     # Should I actualle give emty response instead of instructions though?
     assert response.json() == []
 
 
-async def test_returns_all_products(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Shirt")
-    await make_product(sf, name="Pants")
+async def test_returns_all_products(client, session_factory):
+    await make_product(session_factory, name="Shirt")
+    await make_product(session_factory, name="Pants")
     assert len((await client.get("/products")).json()) == 2
 
 
 # ── Tests: filters ────────────────────────────────────────────────────────────
 
 
-async def test_filter_by_name(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Blue Shirt")
-    await make_product(sf, name="Red Pants")
+async def test_filter_by_name(client, session_factory):
+    await make_product(session_factory, name="Blue Shirt")
+    await make_product(session_factory, name="Red Pants")
     data = (await client.get("/products?name=shirt")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Blue Shirt"
 
 
-async def test_filter_by_name_is_case_insensitive(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Blue Shirt")
-    await make_product(sf, name="Red Pants")
+async def test_filter_by_name_is_case_insensitive(client, session_factory):
+    await make_product(session_factory, name="Blue Shirt")
+    await make_product(session_factory, name="Red Pants")
     assert len((await client.get("/products?name=SHIRT")).json()) == 1
 
 
-async def test_filter_by_color(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Red Shirt", color_name="red")
-    await make_product(sf, name="Blue Shirt", color_name="blue")
+async def test_filter_by_color(client, session_factory):
+    await make_product(session_factory, name="Red Shirt", color_name="red")
+    await make_product(session_factory, name="Blue Shirt", color_name="blue")
     data = (await client.get("/products?color=red")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Red Shirt"
 
 
-async def test_filter_by_multiple_colors_returns_any_match(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Red", color_name="red")
-    await make_product(sf, name="Blue", color_name="blue")
-    await make_product(sf, name="Green", color_name="green")
+async def test_filter_by_multiple_colors_returns_any_match(client, session_factory):
+    await make_product(session_factory, name="Red", color_name="red")
+    await make_product(session_factory, name="Blue", color_name="blue")
+    await make_product(session_factory, name="Green", color_name="green")
     assert len((await client.get("/products?color=red&color=blue")).json()) == 2
 
 
-async def test_filter_by_brand(products_client):
-    client, sf = products_client
-    nike = await make_product(sf, name="Nike Shirt", brand_name="Nike")
-    await make_product(sf, name="Adidas Shirt", brand_name="Adidas")
+async def test_filter_by_brand(client, session_factory):
+    nike = await make_product(session_factory, name="Nike Shirt", brand_name="Nike")
+    await make_product(session_factory, name="Adidas Shirt", brand_name="Adidas")
     data = (await client.get(f"/products?brand_id={nike.brand_id}")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Nike Shirt"
 
 
-async def test_filter_by_category(products_client):
-    client, sf = products_client
-    shirt = await make_product(sf, name="Shirt", category_name="Shirts")
-    await make_product(sf, name="Pants", category_name="Pants")
+async def test_filter_by_category(client, session_factory):
+    shirt = await make_product(session_factory, name="Shirt", category_name="Shirts")
+    await make_product(session_factory, name="Pants", category_name="Pants")
     data = (await client.get(f"/products?category_id={shirt.product_category}")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Shirt"
 
 
-async def test_filter_by_min_price(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Cheap", sale_price=500)
-    await make_product(sf, name="Expensive", sale_price=5000)
+async def test_filter_by_min_price(client, session_factory):
+    await make_product(session_factory, name="Cheap", sale_price=500)
+    await make_product(session_factory, name="Expensive", sale_price=5000)
     data = (await client.get("/products?min_price=1000")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Expensive"
 
 
-async def test_filter_by_max_price(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Cheap", sale_price=500)
-    await make_product(sf, name="Expensive", sale_price=5000)
+async def test_filter_by_max_price(client, session_factory):
+    await make_product(session_factory, name="Cheap", sale_price=500)
+    await make_product(session_factory, name="Expensive", sale_price=5000)
     data = (await client.get("/products?max_price=1000")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Cheap"
 
 
-async def test_filter_by_price_range(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Very Cheap", sale_price=200)
-    await make_product(sf, name="Mid Range", sale_price=2000)
-    await make_product(sf, name="Expensive", sale_price=8000)
+async def test_filter_by_price_range(client, session_factory):
+    await make_product(session_factory, name="Very Cheap", sale_price=200)
+    await make_product(session_factory, name="Mid Range", sale_price=2000)
+    await make_product(session_factory, name="Expensive", sale_price=8000)
     data = (await client.get("/products?min_price=1000&max_price=5000")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Mid Range"
 
 
-async def test_filter_in_stock_excludes_out_of_stock(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Available", in_stock=1)
-    await make_product(sf, name="Sold Out", in_stock=0)
+async def test_filter_in_stock_excludes_out_of_stock(client, session_factory):
+    await make_product(session_factory, name="Available", in_stock=1)
+    await make_product(session_factory, name="Sold Out", in_stock=0)
     data = (await client.get("/products?in_stock=true")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Available"
 
 
-async def test_no_in_stock_filter_returns_all(products_client):
-    client, sf = products_client
-    await make_product(sf, name="Available", in_stock=1)
-    await make_product(sf, name="Sold Out", in_stock=0)
+async def test_no_in_stock_filter_returns_all(client, session_factory):
+    await make_product(session_factory, name="Available", in_stock=1)
+    await make_product(session_factory, name="Sold Out", in_stock=0)
     assert len((await client.get("/products")).json()) == 2
 
 
-async def test_filter_by_min_rating(products_client):
-    client, sf = products_client
-    great = await make_product(sf, name="Great")
-    ok = await make_product(sf, name="OK")
-    await make_product(sf, name="No Reviews")
+async def test_filter_by_min_rating(client, session_factory):
+    great = await make_product(session_factory, name="Great")
+    ok = await make_product(session_factory, name="OK")
+    await make_product(session_factory, name="No Reviews")
 
     assert great.id is not None and ok.id is not None
-    await add_review(sf, great.id, rating=5)
-    await add_review(sf, ok.id, rating=3)
+    await add_review(session_factory, great.id, rating=5)
+    await add_review(session_factory, ok.id, rating=3)
     data = (await client.get("/products?min_rating=4.0")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Great"
@@ -213,23 +197,20 @@ async def test_filter_by_min_rating(products_client):
 # ── Tests: pagination ─────────────────────────────────────────────────────────
 
 
-async def test_pagination_default_page_size(products_client):
-    client, sf = products_client
+async def test_pagination_default_page_size(client, session_factory):
     for i in range(25):
-        await make_product(sf, name=f"Product {i}")
+        await make_product(session_factory, name=f"Product {i}")
     assert len((await client.get("/products")).json()) == 20
 
 
-async def test_pagination_page_2(products_client):
-    client, sf = products_client
+async def test_pagination_page_2(client, session_factory):
     for i in range(25):
-        await make_product(sf, name=f"Product {i}")
+        await make_product(session_factory, name=f"Product {i}")
     data = (await client.get("/products?page=2&page_size=10")).json()
     assert len(data) == 10
 
 
-async def test_pagination_last_page_partial(products_client):
-    client, sf = products_client
+async def test_pagination_last_page_partial(client, session_factory):
     for _ in range(7):
-        await make_product(sf)
+        await make_product(session_factory)
     assert len((await client.get("/products?page=2&page_size=5")).json()) == 2

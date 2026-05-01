@@ -2,11 +2,11 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from uuid import UUID
 
+from fastapi import Query
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlmodel import SQLModel
-from fastapi import Query
-from uuid import UUID
 
 
 # -------------------- Auth ---------------
@@ -22,7 +22,9 @@ class ProductFilters:
         self,
         name: str | None = None,
         category_id: UUID | None = None,
+        gender: str | None = None,
         color: list[str] = Query(default=[]),
+        size: list[str] = Query(default=[]),
         brand_id: list[UUID] = Query(default=[]),
         min_price: int | None = None,
         max_price: int | None = None,
@@ -31,7 +33,9 @@ class ProductFilters:
     ):
         self.name = name
         self.category_id = category_id
+        self.gender = gender
         self.colors = color
+        self.sizes = size
         self.brand_ids = brand_id
         self.min_price = min_price
         self.max_price = max_price
@@ -59,7 +63,7 @@ class ProductReadModel(BaseModel):
     colors: list[str]
     sizes: list[str]
     min_price: int
-    in_stock: bool
+    in_stock: int
     avg_rating: float | None
     about: dict
 

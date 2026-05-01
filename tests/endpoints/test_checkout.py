@@ -1,5 +1,5 @@
-async def test_checkout_creates_stripe_session(checkout_client):
-    response = await checkout_client.post("/checkout/checkout")
+async def test_checkout_creates_stripe_session(client):
+    response = await client.post("/checkout/checkout")
     assert response.status_code == 200
 
     data = response.json()
