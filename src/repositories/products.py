@@ -15,6 +15,7 @@ from src.models.products import (
     ProductItem,
     ProductReview,
     ProductSize,
+    ProductTag,
 )
 
 from ..database import DEFAULT_SESSION_FACTORY

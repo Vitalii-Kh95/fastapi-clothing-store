@@ -22,6 +22,23 @@ class ProductReview(ProductReviewBase, table=True):
     product: "Product" = Relationship(back_populates="reviews")
 
 
+# Junction table must be defined first so both sides can reference it directly
+class ProductProductTag(SQLModel, table=True):
+    __tablename__ = "product_product_tags"  # type: ignore
+    product_id: uuid.UUID = Field(foreign_key="products.id", primary_key=True)
+    tag_id: uuid.UUID = Field(foreign_key="product_tags.id", primary_key=True)
+
+
+class ProductTag(SQLModel, table=True):
+    __tablename__ = "product_tags"  # type: ignore
+    id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
+    name: str = Field(unique=True)
+
+    products: list["Product"] = Relationship(
+        back_populates="tags", link_model=ProductProductTag
+    )
+
+
 # Product
 class Product(SQLModel, table=True):
     __tablename__ = "products"  # type: ignore
@@ -37,6 +54,9 @@ class Product(SQLModel, table=True):
 
     product_items: list["ProductItem"] = Relationship(back_populates="product")
     reviews: list["ProductReview"] = Relationship(back_populates="product")
+    tags: list["ProductTag"] = Relationship(
+        back_populates="products", link_model=ProductProductTag
+    )
 
 
 # Brand
