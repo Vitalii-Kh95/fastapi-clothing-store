@@ -27,6 +27,7 @@ from .products import (  # noqa: F401
     Supplier,
     SupplyBatch,
 )
+from .promotions import Promotion, ProductItemPromotion  # noqa: F401
 from .shipments import (  # noqa: F401
     DeliveryProvider,
     DeliveryProviderCountry,

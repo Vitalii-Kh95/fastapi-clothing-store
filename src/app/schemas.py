@@ -30,6 +30,8 @@ class ProductFilters:
         max_price: int | None = None,
         in_stock: bool | None = None,
         min_rating: float | None = None,
+        tags: list[str] = Query(default=[]),
+        discount: bool | None = None,
     ):
         self.name = name
         self.category_id = category_id
@@ -41,6 +43,8 @@ class ProductFilters:
         self.max_price = max_price
         self.in_stock = in_stock
         self.min_rating = min_rating
+        self.tags = tags
+        self.discount = discount
 
 
 class PaginationParams:

@@ -13,6 +13,13 @@ def get_product_service() -> ProductService:
     return ProductService()
 
 
+@products_router.get("/filter-config")
+async def get_filter_config(
+    service: Annotated[ProductService, Depends(get_product_service)],
+) -> list[dict]:
+    return await service.get_filter_config()
+
+
 @products_router.get("")
 async def list_products(
     filters: Annotated[ProductFilters, Depends()],

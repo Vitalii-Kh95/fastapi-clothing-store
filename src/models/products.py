@@ -8,6 +8,7 @@ from ..app.schemas import ProductReviewBase
 
 if TYPE_CHECKING:
     from .auth import UserProfile
+    from .promotions import ProductItemPromotion
 
 
 # Review
@@ -167,3 +168,6 @@ class ProductItem(SQLModel, table=True):
     color: "ProductColor" = Relationship(back_populates="product_items")
     size: "ProductSize" = Relationship(back_populates="product_items")
     supply_batches: list["SupplyBatch"] = Relationship(back_populates="product_item")
+    promotions: list["ProductItemPromotion"] = Relationship(
+        back_populates="product_item"
+    )

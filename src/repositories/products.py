@@ -16,6 +16,7 @@ from src.models.products import (
     ProductReview,
     ProductSize,
     ProductTag,
+    SizeCategory,
 )
 
 from ..database import DEFAULT_SESSION_FACTORY
@@ -34,6 +35,8 @@ class ProductRepository(Protocol):
     ) -> list[ProductReadModel]: ...
 
     async def get_by_id(self, product_id: UUID) -> ProductReadModel | None: ...
+
+    async def get_filter_config(self) -> list[dict]: ...
 
 
 class SQLProductRepository:
@@ -55,6 +58,8 @@ class SQLProductRepository:
                     col(Product.id),
                     col(Product.name),
                     col(Product.description),
+                    col(Product.gender),
+                    col(Product.created_at),
                     col(Product.about),
                     col(Product.brand_id),
                     col(Brand.name).label("brand"),
@@ -69,6 +74,7 @@ class SQLProductRepository:
                     ProductCategory,
                     col(ProductCategory.id) == col(Product.product_category),
                 )
+                # .join(ProductTag, col(ProductTag.product_id) == col(Product.id))
                 .join(ProductItem, col(ProductItem.product_id) == col(Product.id))
                 .outerjoin(
                     ProductReview, col(ProductReview.product_id) == col(Product.id)
@@ -129,7 +135,7 @@ class SQLProductRepository:
 
             stmt = stmt.limit(limit).offset(offset)
 
-            rows = (await session.execute(stmt)).all()
+            rows = (await session.exec(stmt)).all()
 
             if not rows:
                 return []
@@ -137,7 +143,7 @@ class SQLProductRepository:
             product_ids = [row.id for row in rows]
 
             color_rows = (
-                await session.execute(
+                await session.exec(
                     select(col(ProductItem.product_id), col(ProductColor.color_name))
                     .join(
                         ProductColor, col(ProductColor.id) == col(ProductItem.color_id)
@@ -148,7 +154,7 @@ class SQLProductRepository:
             ).all()
 
             size_rows = (
-                await session.execute(
+                await session.exec(
                     select(col(ProductItem.product_id), col(ProductSize.size_name))
                     .join(ProductSize, col(ProductSize.id) == col(ProductItem.size_id))
                     .where(col(ProductItem.product_id).in_(product_ids))
@@ -168,6 +174,35 @@ class SQLProductRepository:
                 _row_to_model(row, colors_by_product[row.id], sizes_by_product[row.id])
                 for row in rows
             ]
+
+    async def get_filter_config(self) -> list[dict]:
+        async with self.session_factory() as session:
+            rows = (
+                await session.exec(
+                    select(
+                        col(ProductCategory.id),
+                        col(ProductCategory.category_name),
+                        col(ProductCategory.size_category_id),
+                        col(ProductSize.size_name),
+                    )
+                    .join(SizeCategory, col(SizeCategory.id) == col(ProductCategory.size_category_id))
+                    .join(ProductSize, col(ProductSize.size_category_id) == col(SizeCategory.id))
+                    .order_by(col(ProductCategory.id), col(ProductSize.sort_order))
+                )
+            ).all()
+
+            categories: dict[UUID, dict] = {}
+            for row in rows:
+                if row.id not in categories:
+                    categories[row.id] = {
+                        "id": row.id,
+                        "name": row.category_name,
+                        "size_category_id": row.size_category_id,
+                        "sizes": [],
+                    }
+                categories[row.id]["sizes"].append(row.size_name)
+
+            return list(categories.values())
 
     async def get_by_id(self, product_id: UUID) -> ProductReadModel | None:
         raise NotImplementedError
