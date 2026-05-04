@@ -80,13 +80,14 @@ async def create_product_category(
 
 async def create_product_size(
     session: AsyncSession,
-    size_category: SizeCategory | None = None,
+    category: str = "Clothing",
     **overrides,
 ) -> ProductSize:
-    if size_category is None:
-        size_category = await create_size_category(session)
+    size_category = SizeCategoryFactory(name=category)
+    session.add(size_category)
+    await session.flush()
 
-    obj = ProductSizeFactory(size_category_id=size_category.id, **overrides)
+    obj = ProductSizeFactory(category=category, size_category_id=size_category.id, **overrides)
     session.add(obj)
     await session.flush()
     return obj

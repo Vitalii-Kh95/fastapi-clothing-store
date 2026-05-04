@@ -12,12 +12,16 @@ from sqlmodel import SQLModel
 # -------------------- Auth ---------------
 @dataclass
 class AuthResult:
+    """Returned by the auth service after successful phone verification. Carries tokens and user id back to the router, which forwards them to the client."""
+
     user_id: str
     access_token: str
     refresh_token: str
 
 
 class ProductFilters:
+    """FastAPI dependency that collects all product list query params in one object. Passed through the service layer to the repository, which builds SQL filters from it."""
+
     def __init__(
         self,
         name: str | None = None,
@@ -30,7 +34,7 @@ class ProductFilters:
         max_price: int | None = None,
         in_stock: bool | None = None,
         min_rating: float | None = None,
-        tags: list[str] = Query(default=[]),
+        tag: list[str] = Query(default=[]),
         discount: bool | None = None,
     ):
         self.name = name
@@ -43,44 +47,41 @@ class ProductFilters:
         self.max_price = max_price
         self.in_stock = in_stock
         self.min_rating = min_rating
-        self.tags = tags
+        self.tags = tag
         self.discount = discount
 
 
 class PaginationParams:
+    """FastAPI dependency for page/page_size query params. Defaults to page 1, 20 items per page."""
+
     def __init__(self, page: int = 1, page_size: int = 20):
         self.page = page
         self.page_size = page_size
 
 
-# ── Product output schema ─────────────────────────────────────────────────────
-# Returned by both SQLProductRepository and any future ES/other repo.
-# Flat and denormalized — no ORM objects, no raw DB rows.
 class ProductReadModel(BaseModel):
-    id: UUID
+    """Product as returned by the list endpoint. Contains only what a product card needs — slug for navigation, one thumbnail, prices for display, rating."""
+
+    slug: str
     name: str
-    description: str
-    brand_id: UUID
-    brand: str
-    category_id: UUID
-    category: str
-    colors: list[str]
-    sizes: list[str]
+    thumbnail: str | None
     min_price: int
-    in_stock: int
+    original_price: int | None
     avg_rating: float | None
-    about: dict
 
 
 class VerifyCodeIn(SQLModel):
+    """Request body for /verify-code. Submits the OTP code along with the user's details to complete phone-based sign-up/login."""
+
     phone_number: str
     code: str
     full_name: str
     email: EmailStr | None = None
 
 
-# UserProfile
 class UserProfileBase(SQLModel):
+    """Shared base for user profile schemas. Also inherited directly by the UserProfile ORM model."""
+
     full_name: str = ""
 
 
@@ -116,6 +117,8 @@ class UserProfileBase(SQLModel):
 
 
 class UserProfileUpdate(SQLModel):
+    """PATCH payload for updating a user profile. All fields optional — only provided fields are applied."""
+
     full_name: str | None = None
     email: EmailStr | None = None
     phone_number: str | None = None
@@ -123,29 +126,38 @@ class UserProfileUpdate(SQLModel):
 
 
 class UserProfilePublic(UserProfileBase):
+    """User profile as returned to the client. Used as response model on GET /users and GET /me."""
+
     id: uuid.UUID
     email: EmailStr | None
     phone_number: str
     sign_up_date: datetime
 
 
-# UserPhone
 class UserPhoneBase(SQLModel):
+    """Shared base for user phone schemas. Also inherited directly by the UserPhone ORM model."""
+
     phone_number: str
     is_primary: bool
     verified_at: datetime
 
 
 class UserPhoneCreate(UserPhoneBase):
+    """Request body for adding a phone number to a user account."""
+
     pass
 
 
 class UserPhoneUpdate(SQLModel):
+    """PATCH payload for updating a phone record. All fields optional."""
+
     phone_number: str | None = None
     is_primary: bool | None = None
 
 
 class UserPhonePublic(UserPhoneBase):
+    """Phone record as returned to the client."""
+
     id: uuid.UUID
     created_at: datetime
 
@@ -194,23 +206,30 @@ class OrderStatusResponse(SQLModel):
     lines: list[CartLineItem]
 
 
-# ---------- Other -----
 class ProductReviewBase(SQLModel):
+    """Shared base for product review schemas. Also inherited directly by the ProductReview ORM model."""
+
     rating: int
     text: str
 
 
 class ProductReviewUpdate(SQLModel):
+    """PATCH payload for editing a review. All fields optional."""
+
     rating: int | None = None
     text: str | None = None
 
 
 class ProductReviewCreate(ProductReviewBase):
+    """Request body for submitting a new product review. Includes FK references to the reviewer and product."""
+
     user_profile_id: uuid.UUID
     product_id: uuid.UUID
 
 
 class ProductReviewPublic(ProductReviewBase):
+    """Product review as returned to the client."""
+
     id: uuid.UUID
     created_at: datetime
     user_profile_id: uuid.UUID

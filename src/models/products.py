@@ -1,7 +1,9 @@
+import re
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import event
 from sqlmodel import JSON, Column, Field, Relationship, SQLModel
 
 from ..app.schemas import ProductReviewBase
@@ -45,9 +47,10 @@ class Product(SQLModel, table=True):
     __tablename__ = "products"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     name: str
+    slug: str | None = Field(default=None, unique=True, index=True)
     description: str
     gender: str | None = Field(default=None)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     about: dict[Any, Any] = Field(sa_column=Column(JSON), default_factory=dict)
     product_category: uuid.UUID = Field(foreign_key="product_categories.id")
@@ -58,6 +61,13 @@ class Product(SQLModel, table=True):
     tags: list["ProductTag"] = Relationship(
         back_populates="products", link_model=ProductProductTag
     )
+
+
+@event.listens_for(Product, "before_insert")
+def _set_product_slug(mapper, connection, target: Product) -> None:
+    if not target.slug:
+        base = re.sub(r"[^a-z0-9]+", "-", target.name.lower()).strip("-")
+        target.slug = f"{base}-{str(target.id)[:8]}"
 
 
 # Brand

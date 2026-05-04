@@ -1,5 +1,7 @@
 from uuid import UUID
 
+from httpx import AsyncClient
+
 from src.models.products import Product
 from tests.factories import (
     BrandFactory,
@@ -35,6 +37,7 @@ async def make_product(session_factory, **kwargs) -> Product:
             **{"color_name": kwargs["color_name"]} if "color_name" in kwargs else {}
         )
         size = ProductSizeFactory(
+            category=size_cat.name,
             size_category_id=size_cat.id,
             **{"size_name": kwargs["size_name"]} if "size_name" in kwargs else {},
         )
@@ -124,6 +127,21 @@ async def test_filter_by_multiple_colors_returns_any_match(client, session_facto
     await make_product(session_factory, name="Blue", color_name="blue")
     await make_product(session_factory, name="Green", color_name="green")
     assert len((await client.get("/products?color=red&color=blue")).json()) == 2
+
+
+async def test_filter_by_size(client: AsyncClient, session_factory):
+    await make_product(session_factory, name="Small Shirt", size_name="S")
+    await make_product(session_factory, name="Large Shirt", size_name="L")
+    data = (await client.get("/products?size=S")).json()
+    assert len(data) == 1
+    assert data[0]["name"] == "Small Shirt"
+
+
+async def test_filter_by_multiple_sizes_returns_any_match(client, session_factory):
+    await make_product(session_factory, name="Small", size_name="S")
+    await make_product(session_factory, name="Medium", size_name="M")
+    await make_product(session_factory, name="Large", size_name="L")
+    assert len((await client.get("/products?size=S&size=M")).json()) == 2
 
 
 async def test_filter_by_brand(client, session_factory):

@@ -37,6 +37,11 @@ from src.models.products import (
 
 fake = Faker()
 
+SIZES_BY_CATEGORY = {
+    "Clothing": ["XS", "S", "M", "L", "XL", "XXL", "2XL", "3XL"],
+    "Shoes": ["EU 35", "EU 36", "EU 37", "EU 38", "EU 39", "EU 40", "EU 41", "EU 42", "EU 43", "EU 44", "EU 45"],
+}
+
 
 # ── Leaf models (no FK dependencies) ──────────────────────────────
 
@@ -53,9 +58,7 @@ class SizeCategoryFactory(Factory):
     class Meta:  # type: ignore
         model = SizeCategory
 
-    name = LazyFunction(
-        lambda: fake.random_element(["Clothing", "Shoes", "Accessories"])
-    )
+    name = "Clothing"  # override with "Shoes" when needed
 
 
 class ProductColorFactory(Factory):
@@ -97,12 +100,19 @@ class ProductCategoryFactory(Factory):
 class ProductSizeFactory(Factory):
     class Meta:  # type: ignore
         model = ProductSize
+        exclude = ["category"]
 
-    size_name = LazyFunction(
-        lambda: fake.random_element(["XS", "S", "M", "L", "XL", "XXL"])
-    )
+    category = "Clothing"
+    size_name = LazyAttribute(lambda o: fake.random_element(SIZES_BY_CATEGORY[o.category]))
     sort_order = Sequence(lambda n: n)
     size_category_id = LazyFunction(uuid.uuid4)
+
+    @classmethod
+    def _adjust_kwargs(cls, **kwargs):
+        category = kwargs.get("category", "Clothing")
+        if category not in SIZES_BY_CATEGORY:
+            raise ValueError(f"Unknown size category {category!r}. Valid: {list(SIZES_BY_CATEGORY)}")
+        return kwargs
 
 
 class ProductFactory(Factory):
