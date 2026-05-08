@@ -9,8 +9,13 @@ from sqlmodel import SQLModel
 
 from alembic import context
 from src.database import get_postgres_uri
-import src.models.products  # noqa: F401 — ensures models are registered on SQLModel.metadata
 import src.models.auth  # noqa: F401
+import src.models.locations  # noqa: F401
+import src.models.orders  # noqa: F401
+import src.models.payments  # noqa: F401
+import src.models.products  # noqa: F401
+import src.models.promotions  # noqa: F401
+import src.models.shipments  # noqa: F401
 
 config = context.config
 

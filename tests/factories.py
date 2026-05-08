@@ -30,6 +30,7 @@ from src.models.products import (
     ProductItem,
     ProductReview,
     ProductSize,
+    ProductTag,
     SizeCategory,
     Supplier,
     SupplyBatch,
@@ -125,7 +126,7 @@ class ProductFactory(Factory):
     description = LazyFunction(lambda: fake.paragraph(nb_sentences=2))
     about = LazyFunction(lambda: {"material": fake.word(), "care": "Machine wash"})
     brand_id = LazyFunction(uuid.uuid4)
-    product_category = LazyFunction(uuid.uuid4)  # this is the FK field name
+    product_category_id = LazyFunction(uuid.uuid4)
 
 
 class ProductItemFactory(Factory):
@@ -180,3 +181,10 @@ class ProductReviewFactory(Factory):
     created_at = LazyFunction(lambda: datetime.now(timezone.utc))
     user_profile_id = LazyFunction(uuid.uuid4)
     product_id = LazyFunction(uuid.uuid4)
+
+
+class ProductTagFactory(Factory):
+    class Meta:  # type: ignore
+        model = ProductTag
+
+    name = LazyFunction(lambda: fake.word())

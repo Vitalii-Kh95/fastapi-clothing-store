@@ -25,7 +25,7 @@ class ProductFilters:
     def __init__(
         self,
         name: str | None = None,
-        category_id: UUID | None = None,
+        category_id: list[UUID] = Query(default=[]),
         gender: str | None = None,
         color: list[str] = Query(default=[]),
         size: list[str] = Query(default=[]),
@@ -38,7 +38,7 @@ class ProductFilters:
         discount: bool | None = None,
     ):
         self.name = name
-        self.category_id = category_id
+        self.category_ids = category_id
         self.gender = gender
         self.colors = color
         self.sizes = size

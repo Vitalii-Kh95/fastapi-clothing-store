@@ -1,23 +1,13 @@
-import os
-
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-# sqlite_file_name = "database.db"
-# sqlite_url = f"sqlite:///{sqlite_file_name}"
-
-# connect_args = {"check_same_thread": False}
-
-# engine = create_async_engine(url=sqlite_url, echo=True, connect_args=connect_args)
+from src.settings import settings
 
 
 def get_postgres_uri():
-    host = os.environ.get("DB_HOST", "localhost")
-    port = 5432 if host == "localhost" else 5432
-    password = os.environ.get("DB_PASSWORD", "1234")
     user, db_name = "postgres", "postgres"
-    return f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{db_name}"
+    return f"postgresql+asyncpg://{user}:{settings.DB_PASSWORD}@{settings.DB_HOST}:{settings.DB_PORT}/{db_name}"
 
 
 engine = create_async_engine(get_postgres_uri())

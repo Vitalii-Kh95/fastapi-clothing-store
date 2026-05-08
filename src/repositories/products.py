@@ -12,8 +12,10 @@ from src.models.products import (
     ProductColor,
     ProductImage,
     ProductItem,
+    ProductProductTag,
     ProductReview,
     ProductSize,
+    ProductTag,
     SizeCategory,
 )
 
@@ -53,7 +55,10 @@ class SQLProductRepository:
         async with self.session_factory() as session:
             thumbnail_subq = (
                 select(col(ProductImage.image_path))
-                .join(ProductItem, col(ProductItem.id) == col(ProductImage.product_item_id))
+                .join(
+                    ProductItem,
+                    col(ProductItem.id) == col(ProductImage.product_item_id),
+                )
                 .where(col(ProductItem.product_id) == col(Product.id))
                 .order_by(col(ProductImage.sort_order))
                 .limit(1)
@@ -81,23 +86,38 @@ class SQLProductRepository:
                     func.avg(col(ProductReview.rating)).label("avg_rating"),
                 )
                 .join(ProductItem, col(ProductItem.product_id) == col(Product.id))
-                .outerjoin(ProductReview, col(ProductReview.product_id) == col(Product.id))
+                .outerjoin(
+                    ProductReview, col(ProductReview.product_id) == col(Product.id)
+                )
                 .group_by(col(Product.id), col(Product.slug), col(Product.name))
             )
 
             if filters.name:
                 stmt = stmt.where(col(Product.name).ilike(f"%{filters.name}%"))
 
-            if filters.category_id:
-                stmt = stmt.where(col(Product.product_category) == filters.category_id)
+            if filters.category_ids:
+                stmt = stmt.where(
+                    col(Product.product_category_id).in_(filters.category_ids)
+                )
 
             if filters.brand_ids:
                 stmt = stmt.where(col(Product.brand_id).in_(filters.brand_ids))
 
+            if filters.in_stock:
+                stmt = stmt.where(
+                    select(col(ProductItem.product_id))
+                    .where(col(ProductItem.product_id) == col(Product.id))
+                    .where(col(ProductItem.in_stock) > 0)
+                    .correlate(Product)
+                    .exists()
+                )
+
             if filters.colors:
                 color_subq = (
                     select(col(ProductItem.product_id))
-                    .join(ProductColor, col(ProductColor.id) == col(ProductItem.color_id))
+                    .join(
+                        ProductColor, col(ProductColor.id) == col(ProductItem.color_id)
+                    )
                     .where(col(ProductColor.color_name).in_(filters.colors))
                 )
                 stmt = stmt.where(col(Product.id).in_(color_subq))
@@ -113,18 +133,41 @@ class SQLProductRepository:
             if filters.min_price is not None or filters.max_price is not None:
                 price_subq = select(col(ProductItem.product_id))
                 if filters.min_price is not None:
-                    price_subq = price_subq.where(col(ProductItem.sale_price) >= filters.min_price)
+                    price_subq = price_subq.where(
+                        col(ProductItem.sale_price) >= filters.min_price
+                    )
                 if filters.max_price is not None:
-                    price_subq = price_subq.where(col(ProductItem.sale_price) <= filters.max_price)
+                    price_subq = price_subq.where(
+                        col(ProductItem.sale_price) <= filters.max_price
+                    )
                 stmt = stmt.where(col(Product.id).in_(price_subq))
 
-            if filters.in_stock:
-                stock_subq = select(col(ProductItem.product_id)).where(col(ProductItem.in_stock) > 0)
-                stmt = stmt.where(col(Product.id).in_(stock_subq))
+            if filters.discount:
+                discount_subq = select(col(ProductItem.product_id)).where(
+                    col(ProductItem.original_price).is_not(None)
+                )
+                stmt = stmt.where(col(Product.id).in_(discount_subq))
 
             if filters.min_rating is not None:
-                stmt = stmt.having(func.avg(col(ProductReview.rating)) >= filters.min_rating)
+                stmt = stmt.having(
+                    func.avg(col(ProductReview.rating)) >= filters.min_rating
+                )
 
+            if filters.tags:
+                tag_subq = (
+                    select(col(Product.id))
+                    .join(
+                        ProductProductTag,
+                        col(ProductProductTag.product_id) == col(Product.id),
+                    )
+                    .join(
+                        ProductTag, col(ProductTag.id) == col(ProductProductTag.tag_id)
+                    )
+                    .where(col(ProductTag.name).in_(filters.tags))
+                )
+                stmt = stmt.where(col(Product.id).in_(tag_subq))
+
+            # pagination
             stmt = stmt.limit(limit).offset(offset)
 
             rows = (await session.exec(stmt)).all()

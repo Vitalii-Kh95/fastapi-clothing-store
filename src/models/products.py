@@ -53,7 +53,7 @@ class Product(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
     about: dict[Any, Any] = Field(sa_column=Column(JSON), default_factory=dict)
-    product_category: uuid.UUID = Field(foreign_key="product_categories.id")
+    product_category_id: uuid.UUID = Field(foreign_key="product_categories.id")
     brand_id: uuid.UUID = Field(foreign_key="brands.id")
 
     product_items: list["ProductItem"] = Relationship(back_populates="product")

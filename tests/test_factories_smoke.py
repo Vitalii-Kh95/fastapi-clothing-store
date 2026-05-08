@@ -26,7 +26,7 @@ async def test_create_product_builds_full_chain(session):
     product = await create_product(session)
     assert product.id is not None
     assert product.brand_id is not None
-    assert product.product_category is not None
+    assert product.product_category_id is not None
 
 
 async def test_create_product_item_builds_full_chain(session):

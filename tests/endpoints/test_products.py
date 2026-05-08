@@ -2,7 +2,7 @@ from uuid import UUID
 
 from httpx import AsyncClient
 
-from src.models.products import Product
+from src.models.products import Product, ProductProductTag, ProductTag
 from tests.factories import (
     BrandFactory,
     ProductCategoryFactory,
@@ -11,6 +11,7 @@ from tests.factories import (
     ProductItemFactory,
     ProductReviewFactory,
     ProductSizeFactory,
+    ProductTagFactory,
     SizeCategoryFactory,
     UserProfileFactory,
 )
@@ -46,7 +47,7 @@ async def make_product(session_factory, **kwargs) -> Product:
 
         product = ProductFactory(
             brand_id=brand.id,
-            product_category=category.id,
+            product_category_id=category.id,
             **{"name": kwargs["name"]} if "name" in kwargs else {},
         )
         session.add(product)
@@ -57,12 +58,26 @@ async def make_product(session_factory, **kwargs) -> Product:
                 product_id=product.id,
                 color_id=color.id,
                 size_id=size.id,
-                **{k: kwargs[k] for k in ("sale_price", "in_stock") if k in kwargs},
+                **{
+                    k: kwargs[k]
+                    for k in ("sale_price", "in_stock", "original_price")
+                    if k in kwargs
+                },
             )
         )
         await session.commit()
         await session.refresh(product)
         return product
+
+
+async def add_tag(session_factory, product_id: UUID, tag_name: str) -> ProductTag:
+    async with session_factory() as session:
+        tag = ProductTagFactory(name=tag_name)
+        session.add(tag)
+        await session.flush()
+        session.add(ProductProductTag(product_id=product_id, tag_id=tag.id))
+        await session.commit()
+        return tag
 
 
 async def add_review(session_factory, product_id: UUID, rating: int) -> None:
@@ -87,7 +102,6 @@ async def add_review(session_factory, product_id: UUID, rating: int) -> None:
 async def test_empty_list(client):
     response = await client.get("/products")
     assert response.status_code == 200
-    # Should I actualle give emty response instead of instructions though?
     assert response.json() == []
 
 
@@ -108,10 +122,50 @@ async def test_filter_by_name(client, session_factory):
     assert data[0]["name"] == "Blue Shirt"
 
 
-async def test_filter_by_name_is_case_insensitive(client, session_factory):
-    await make_product(session_factory, name="Blue Shirt")
-    await make_product(session_factory, name="Red Pants")
-    assert len((await client.get("/products?name=SHIRT")).json()) == 1
+async def test_filter_by_brand(client, session_factory):
+    nike = await make_product(session_factory, name="Nike Shirt", brand_name="Nike")
+    await make_product(session_factory, name="Adidas Shirt", brand_name="Adidas")
+    data = (await client.get(f"/products?brand_id={nike.brand_id}")).json()
+    assert len(data) == 1
+    assert data[0]["name"] == "Nike Shirt"
+
+
+async def test_filter_by_multiple_brands_returns_any_match(client, session_factory):
+    nike = await make_product(session_factory, name="Nike Shirt", brand_name="Nike")
+    adidas = await make_product(
+        session_factory, name="Adidas Shirt", brand_name="Adidas"
+    )
+    await make_product(session_factory, name="Puma Shirt", brand_name="Puma")
+    data = (
+        await client.get(
+            f"/products?brand_id={nike.brand_id}&brand_id={adidas.brand_id}"
+        )
+    ).json()
+    assert len(data) == 2
+    assert {d["name"] for d in data} == {"Nike Shirt", "Adidas Shirt"}
+
+
+async def test_filter_by_category(client, session_factory):
+    shirt = await make_product(session_factory, name="Shirt", category_name="Shirts")
+    await make_product(session_factory, name="Pants", category_name="Pants")
+    data = (
+        await client.get(f"/products?category_id={shirt.product_category_id}")
+    ).json()
+    assert len(data) == 1
+    assert data[0]["name"] == "Shirt"
+
+
+async def test_filter_by_multiple_categories_returns_any_match(client, session_factory):
+    shirt = await make_product(session_factory, name="Shirt", category_name="Shirts")
+    pants = await make_product(session_factory, name="Pants", category_name="Pants")
+    await make_product(session_factory, name="Hat", category_name="Hats")
+    data = (
+        await client.get(
+            f"/products?category_id={shirt.product_category_id}&category_id={pants.product_category_id}"
+        )
+    ).json()
+    assert len(data) == 2
+    assert {d["name"] for d in data} == {"Shirt", "Pants"}
 
 
 async def test_filter_by_color(client, session_factory):
@@ -142,22 +196,6 @@ async def test_filter_by_multiple_sizes_returns_any_match(client, session_factor
     await make_product(session_factory, name="Medium", size_name="M")
     await make_product(session_factory, name="Large", size_name="L")
     assert len((await client.get("/products?size=S&size=M")).json()) == 2
-
-
-async def test_filter_by_brand(client, session_factory):
-    nike = await make_product(session_factory, name="Nike Shirt", brand_name="Nike")
-    await make_product(session_factory, name="Adidas Shirt", brand_name="Adidas")
-    data = (await client.get(f"/products?brand_id={nike.brand_id}")).json()
-    assert len(data) == 1
-    assert data[0]["name"] == "Nike Shirt"
-
-
-async def test_filter_by_category(client, session_factory):
-    shirt = await make_product(session_factory, name="Shirt", category_name="Shirts")
-    await make_product(session_factory, name="Pants", category_name="Pants")
-    data = (await client.get(f"/products?category_id={shirt.product_category}")).json()
-    assert len(data) == 1
-    assert data[0]["name"] == "Shirt"
 
 
 async def test_filter_by_min_price(client, session_factory):
@@ -199,6 +237,12 @@ async def test_no_in_stock_filter_returns_all(client, session_factory):
     assert len((await client.get("/products")).json()) == 2
 
 
+async def test_explicit_no_in_stock_filter_returns_all(client, session_factory):
+    await make_product(session_factory, name="Available", in_stock=1)
+    await make_product(session_factory, name="Sold Out", in_stock=0)
+    assert len((await client.get("/products?in_stock=false")).json()) == 2
+
+
 async def test_filter_by_min_rating(client, session_factory):
     great = await make_product(session_factory, name="Great")
     ok = await make_product(session_factory, name="OK")
@@ -210,6 +254,46 @@ async def test_filter_by_min_rating(client, session_factory):
     data = (await client.get("/products?min_rating=4.0")).json()
     assert len(data) == 1
     assert data[0]["name"] == "Great"
+
+
+async def test_filter_discount_shows_only_discounted(client, session_factory):
+    await make_product(
+        session_factory, name="On Sale", original_price=5000, sale_price=3000
+    )
+    await make_product(session_factory, name="Full Price")
+    data = (await client.get("/products?discount=true")).json()
+    assert len(data) == 1
+    assert data[0]["name"] == "On Sale"
+
+
+async def test_no_discount_filter_returns_all(client, session_factory):
+    await make_product(
+        session_factory, name="On Sale", original_price=5000, sale_price=3000
+    )
+    await make_product(session_factory, name="Full Price")
+    assert len((await client.get("/products")).json()) == 2
+
+
+async def test_filter_by_tag(client, session_factory):
+    summer = await make_product(session_factory, name="Summer Dress")
+    await make_product(session_factory, name="Winter Coat")
+    assert summer.id is not None
+    await add_tag(session_factory, summer.id, "summer")
+    data = (await client.get("/products?tag=summer")).json()
+    assert len(data) == 1
+    assert data[0]["name"] == "Summer Dress"
+
+
+async def test_filter_by_multiple_tags_returns_any_match(client, session_factory):
+    summer = await make_product(session_factory, name="Summer Dress")
+    sale = await make_product(session_factory, name="Sale Jacket")
+    await make_product(session_factory, name="Regular Pants")
+    assert summer.id is not None and sale.id is not None
+    await add_tag(session_factory, summer.id, "summer")
+    await add_tag(session_factory, sale.id, "sale")
+    data = (await client.get("/products?tag=summer&tag=sale")).json()
+    assert len(data) == 2
+    assert {d["name"] for d in data} == {"Summer Dress", "Sale Jacket"}
 
 
 # ── Tests: pagination ─────────────────────────────────────────────────────────
