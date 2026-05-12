@@ -2,11 +2,14 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Generic, TypeVar
 from uuid import UUID
 
 from fastapi import Query
 from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlmodel import SQLModel
+
+T = TypeVar("T")
 
 
 # -------------------- Auth ---------------
@@ -57,6 +60,16 @@ class PaginationParams:
     def __init__(self, page: int = 1, page_size: int = 20):
         self.page = page
         self.page_size = page_size
+
+
+class PaginatedResponse(BaseModel, Generic[T]):
+    """Paginated list response. Wraps any item list with total count and page metadata."""
+
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
+    total_pages: int
 
 
 class ProductReadModel(BaseModel):

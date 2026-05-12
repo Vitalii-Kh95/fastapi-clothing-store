@@ -1,8 +1,8 @@
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from src.app.schemas import ProductFilters
-from src.repositories.products import ProductReadModel, ProductRepository, SQLProductRepository
+from src.app.schemas import PaginatedResponse, ProductFilters, ProductReadModel
+from src.repositories.products import ProductRepository, SQLProductRepository
 
 from ..database import DEFAULT_SESSION_FACTORY
 
@@ -24,8 +24,10 @@ class ProductService:
         filters: ProductFilters,
         page: int = 1,
         page_size: int = 20,
-    ) -> list[ProductReadModel]:
-        return await self.repo.search(filters, limit=page_size, offset=(page - 1) * page_size)
+    ) -> PaginatedResponse[ProductReadModel]:
+        items, total = await self.repo.search(filters, limit=page_size, offset=(page - 1) * page_size)
+        total_pages = (total + page_size - 1) // page_size
+        return PaginatedResponse(items=items, total=total, page=page, page_size=page_size, total_pages=total_pages)
 
     async def get_product(self, product_id: UUID) -> ProductReadModel | None:
         return await self.repo.get_by_id(product_id)

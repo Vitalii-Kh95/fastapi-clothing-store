@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 
 from src.services.products import ProductService
 
-from .schemas import PaginationParams, ProductFilters, ProductReadModel
+from .schemas import PaginatedResponse, PaginationParams, ProductFilters, ProductReadModel
 
 products_router: APIRouter = APIRouter(prefix="/products", tags=["products"])
 
@@ -25,5 +25,5 @@ async def list_products(
     filters: Annotated[ProductFilters, Depends()],
     pagination: Annotated[PaginationParams, Depends()],
     service: Annotated[ProductService, Depends(get_product_service)],
-) -> list[ProductReadModel]:
+) -> PaginatedResponse[ProductReadModel]:
     return await service.list_products(filters, pagination.page, pagination.page_size)
