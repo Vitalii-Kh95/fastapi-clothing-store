@@ -17,6 +17,7 @@ def get_product_service() -> ProductService:
 async def get_filter_config(
     service: Annotated[ProductService, Depends(get_product_service)],
 ) -> list[dict]:
+    """Return available filter options: categories and their valid sizes."""
     return await service.get_filter_config()
 
 
@@ -26,4 +27,5 @@ async def list_products(
     pagination: Annotated[PaginationParams, Depends()],
     service: Annotated[ProductService, Depends(get_product_service)],
 ) -> PaginatedResponse[ProductReadModel]:
+    """Return a paginated, filtered list of products."""
     return await service.list_products(filters, pagination.page, pagination.page_size)

@@ -1,0 +1,7 @@
+extends:
+  - "spectral:oas"
+  - "@apisyouwonthate/style-guide"
+
+rules:
+  hosts-https-only-oas3: off
+  api-home: off

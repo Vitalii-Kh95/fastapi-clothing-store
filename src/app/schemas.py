@@ -2,7 +2,7 @@ import re
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Generic, TypeVar
+from typing import Generic, Literal, TypeVar
 from uuid import UUID
 
 from fastapi import Query
@@ -81,6 +81,36 @@ class ProductReadModel(BaseModel):
     min_price: int
     original_price: int | None
     avg_rating: float | None
+
+
+class ProblemDetail(BaseModel):
+    """RFC 7807 Problem Details — standard error response body."""
+
+    type: str = "about:blank"
+    title: str
+    status: int
+    detail: str
+    instance: str | None = None
+
+
+class HealthResponse(BaseModel):
+    """IETF Health Check response (draft-inadarei-api-health-check). Status is pass, fail, or warn."""
+
+    status: Literal["pass", "fail", "warn"]
+
+
+class AuthTokenResponse(BaseModel):
+    """Tokens issued after successful phone verification."""
+
+    user_id: str
+    access_token: str
+    refresh_token: str
+
+
+class AccessTokenResponse(BaseModel):
+    """New access token issued after a successful token refresh."""
+
+    access_token: str
 
 
 class VerifyCodeIn(SQLModel):
