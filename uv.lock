@@ -458,6 +458,15 @@ wheels = [
 ]
 
 [[package]]
+name = "dpath"
+version = "2.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/b5/ce/e1fd64d36e4a5717bd5e6b2ad188f5eaa2e902fde871ea73a79875793fc9/dpath-2.2.0.tar.gz", hash = "sha256:34f7e630dc55ea3f219e555726f5da4b4b25f2200319c8e6902c394258dd6a3e", size = 28266, upload-time = "2024-06-12T22:08:03.686Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/05/d1/8952806fbf9583004ab479d8f58a9496c3d35f6b6009ddd458bdd9978eaf/dpath-2.2.0-py3-none-any.whl", hash = "sha256:b330a375ded0a0d2ed404440f6c6a715deae5313af40bbb01c8a41d891900576", size = 17618, upload-time = "2024-06-12T22:08:01.881Z" },
+]
+
+[[package]]
 name = "email-validator"
 version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -539,6 +548,7 @@ dependencies = [
     { name = "bcrypt" },
     { name = "fastapi", extra = ["standard"] },
     { name = "passlib" },
+    { name = "pydanja" },
     { name = "pyjwt" },
     { name = "redis" },
     { name = "sqlmodel" },
@@ -563,6 +573,7 @@ requires-dist = [
     { name = "bcrypt", specifier = ">=5.0.0" },
     { name = "fastapi", extras = ["standard"], specifier = ">=0.128.0" },
     { name = "passlib", specifier = ">=1.7.4" },
+    { name = "pydanja", specifier = ">=0.1.32" },
     { name = "pyjwt", specifier = ">=2.10.1" },
     { name = "redis", specifier = ">=7.1.0" },
     { name = "sqlmodel", specifier = ">=0.0.31" },
@@ -1542,6 +1553,19 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/1b/7d/92392ff7815c21062bea51aa7b87d45576f649f16458d78b7cf94b9ab2e6/pycparser-3.0.tar.gz", hash = "sha256:600f49d217304a5902ac3c37e1281c9fe94e4d0489de643a9504c5cdfdfc6b29", size = 103492, upload-time = "2026-01-21T14:26:51.89Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0c/c3/44f3fbbfa403ea2a7c779186dc20772604442dde72947e7d01069cbe98e3/pycparser-3.0-py3-none-any.whl", hash = "sha256:b727414169a36b7d524c1c3e31839a521725078d7b2ff038656844266160a992", size = 48172, upload-time = "2026-01-21T14:26:50.693Z" },
+]
+
+[[package]]
+name = "pydanja"
+version = "0.1.32"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "dpath" },
+    { name = "pydantic" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/41/3d/c6f5c68cdfbadad280e5e097ac0324d5419ff08cee1a6a77b4b7e2720d0f/pydanja-0.1.32.tar.gz", hash = "sha256:75cb945fbada2ef1489b32a82d405e97cc0329d1c84079b005e6a697ad2cc9fc", size = 9448, upload-time = "2025-11-19T10:16:44.607Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/af/4b/22b5f47406051b6fcda41eeaa006881995fc9e3af1628630bca96a32c6b6/pydanja-0.1.32-py3-none-any.whl", hash = "sha256:d58d14c81cdc609fdadc922c2dcc51610f4909c2aaf566f113c632fff3539b4e", size = 8149, upload-time = "2025-11-19T10:16:43.566Z" },
 ]
 
 [[package]]

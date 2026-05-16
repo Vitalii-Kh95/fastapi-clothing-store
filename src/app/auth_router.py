@@ -1,38 +1,50 @@
+from re import A
 from typing import Annotated
 
 import jwt
 from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydanja import DANJAResource
+from pydantic import BaseModel, create_model
 
 from src.exceptions import InvalidCredentialsError
 
 from ..services.auth import UserService
 from ..utils.twilio import VerificationError
+from ..utils.jsonapi import JSONAPIDocument
 from .schemas import (
-    AccessTokenResponse,
-    AuthTokenResponse,
+    AuthTokenAttributes,
+    AuthTokenData,
+    JsonApiResponse,
     UserProfilePublic,
     VerifyCodeIn,
 )
 
-auth_router: APIRouter = APIRouter(prefix="/auth", tags=["auth"])
+# default_response_class sets Content-Type: application/vnd.api+json on every endpoint in this router without repeating it per method
+auth_router: APIRouter = APIRouter(
+    prefix="/auth", tags=["auth"], default_response_class=JsonApiResponse
+)
 user_service: UserService = UserService()
 bearer_scheme = HTTPBearer()
 
 
 def get_access_token(
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer_scheme)],
-) -> str:
-    return credentials.credentials
+) -> JSONAPIDocument:
+    return JSONAPIDocument(data=credentials.credentials)
+
+
+class RequestCodeIn(BaseModel):
+    phone_number: str
 
 
 @auth_router.post("/request-code", status_code=status.HTTP_204_NO_CONTENT)
 async def request_code(
-    phone_number: Annotated[str, Body(embed=True)],
+    body: JSONAPIDocument[RequestCodeIn],
 ) -> None:
     """Send a one-time verification code to the given phone number."""
     try:
-        user_service.request_code(phone_number)
+        user_service.request_code(body.data.phone_number)
     except VerificationError as e:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -41,19 +53,25 @@ async def request_code(
 
 
 @auth_router.post("/verify-code", status_code=status.HTTP_200_OK)
-async def verify_code(body: VerifyCodeIn) -> AuthTokenResponse:
+async def verify_code(
+    body: JSONAPIDocument[VerifyCodeIn],
+) -> JSONAPIDocument[AuthTokenData]:
     """Verify the OTP code and return access and refresh tokens."""
     try:
         result = await user_service.verify_and_authenticate(
-            phone_number=body.phone_number,
-            code=body.code,
-            full_name=body.full_name,
-            email=body.email,
+            phone_number=body.data.phone_number,
+            code=body.data.code,
+            full_name=body.data.full_name,
+            email=body.data.email,
         )
-        return AuthTokenResponse(
-            user_id=result.user_id,
-            access_token=result.access_token,
-            refresh_token=result.refresh_token,
+        return JSONAPIDocument(
+            data=AuthTokenData(
+                id=result.user_id,
+                attributes=AuthTokenAttributes(
+                    access_token=result.access_token,
+                    refresh_token=result.refresh_token,
+                ),
+            )
         )
     except InvalidCredentialsError as e:
         raise HTTPException(
@@ -61,61 +79,48 @@ async def verify_code(body: VerifyCodeIn) -> AuthTokenResponse:
         ) from e
 
 
-# @auth_router.post(
-#     "/signup", response_model=UserProfilePublic, status_code=status.HTTP_201_CREATED
-# )
-# async def create_user_account(user_data: UserProfileCreate) -> UserProfile:
-#     try:
-#         new_user = await user_service.create_user(user_data)
-#         return new_user
-#     except UserAlreadyExistsError as e:
-#         raise HTTPException(
-#             status_code=status.HTTP_403_FORBIDDEN,
-#             detail=str(e),
-#         ) from e
-
-
-@auth_router.get("/users", status_code=status.HTTP_200_OK)
-async def get_all_users() -> list[UserProfilePublic]:
+@auth_router.get(
+    "/users",
+    status_code=status.HTTP_200_OK,
+    response_model=JSONAPIDocument[list[UserProfilePublic]],
+)
+async def get_all_users():
     """Return all registered users."""
-    return await user_service.list()
+    return JSONAPIDocument(data=await user_service.list())
 
 
-# @auth_router.post("/login", status_code=status.HTTP_200_OK)
-# async def authenticate(login_data: UserProfileLogin) -> dict[str, str | UserProfile]:
-#     try:
-#         result = await user_service.authenticate(login_data)
-#
-#         return {
-#             "message": "Login Successful",
-#             **vars(result),
-#         }
-#
-#     except InvalidCredentialsError as e:
-#         raise HTTPException(status_code=401, detail="Invalid credentials") from e
-
-
-@auth_router.get("/me", status_code=status.HTTP_200_OK)
+@auth_router.get(
+    "/me",
+    status_code=status.HTTP_200_OK,
+    response_model=JSONAPIDocument[UserProfilePublic],
+)
 async def get_me(
     access_token: Annotated[str, Depends(get_access_token)],
-) -> UserProfilePublic:
+):
     """Return the profile of the currently authenticated user."""
     try:
-        return await user_service.get_me(access_token)
+        user = await user_service.get_me(access_token)
+        return JSONAPIDocument(data=user)
     except (jwt.PyJWTError, InvalidCredentialsError) as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e)
         ) from e
 
 
+class AccessTokenResponse(BaseModel):
+    """New access token issued after a successful token refresh."""
+
+    access_token: str
+
+
 @auth_router.post("/refresh-token", status_code=status.HTTP_200_OK)
 async def refresh_token(
     token: Annotated[str, Depends(get_access_token)],
-) -> AccessTokenResponse:
+) -> JSONAPIDocument[AccessTokenResponse]:
     """Issue a new access token from a valid refresh token."""
     try:
         new_access_token = await user_service.refresh_token(token)
-        return AccessTokenResponse(access_token=new_access_token)
+        return JSONAPIDocument(data=AccessTokenResponse(access_token=new_access_token))
     except jwt.PyJWTError as e:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail=str(e)

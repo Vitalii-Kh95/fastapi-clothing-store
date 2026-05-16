@@ -5,11 +5,10 @@ from datetime import datetime
 from typing import Generic, Literal, TypeVar
 from uuid import UUID
 
-from fastapi import Query
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from fastapi import Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlmodel import SQLModel
-
-T = TypeVar("T")
 
 
 # -------------------- Auth ---------------
@@ -22,22 +21,26 @@ class AuthResult:
     refresh_token: str
 
 
+# Shared sentinel — Query() in argument defaults triggers B008; module-level singleton avoids it.
+_MULTI = Query(default=[])
+
+
 class ProductFilters:
     """FastAPI dependency that collects all product list query params in one object. Passed through the service layer to the repository, which builds SQL filters from it."""
 
     def __init__(
         self,
         name: str | None = None,
-        category_id: list[UUID] = Query(default=[]),
+        category_id: list[UUID] = _MULTI,
         gender: str | None = None,
-        color: list[str] = Query(default=[]),
-        size: list[str] = Query(default=[]),
-        brand_id: list[UUID] = Query(default=[]),
+        color: list[str] = _MULTI,
+        size: list[str] = _MULTI,
+        brand_id: list[UUID] = _MULTI,
         min_price: int | None = None,
         max_price: int | None = None,
         in_stock: bool | None = None,
         min_rating: float | None = None,
-        tag: list[str] = Query(default=[]),
+        tag: list[str] = _MULTI,
         discount: bool | None = None,
     ):
         self.name = name
@@ -57,19 +60,13 @@ class ProductFilters:
 class PaginationParams:
     """FastAPI dependency for page/page_size query params. Defaults to page 1, 20 items per page."""
 
-    def __init__(self, page: int = 1, page_size: int = 20):
+    def __init__(
+        self,
+        page: int = Query(default=1, alias="page[number]"),
+        page_size: int = Query(default=20, alias="page[size]"),
+    ):
         self.page = page
         self.page_size = page_size
-
-
-class PaginatedResponse(BaseModel, Generic[T]):
-    """Paginated list response. Wraps any item list with total count and page metadata."""
-
-    items: list[T]
-    total: int
-    page: int
-    page_size: int
-    total_pages: int
 
 
 class ProductReadModel(BaseModel):
@@ -83,14 +80,43 @@ class ProductReadModel(BaseModel):
     avg_rating: float | None
 
 
-class ProblemDetail(BaseModel):
-    """RFC 7807 Problem Details — standard error response body."""
+class AuthTokenAttributes(BaseModel):
+    """Token attribute payload within a JSON:API auth-tokens resource."""
 
-    type: str = "about:blank"
+    access_token: str
+    refresh_token: str
+
+
+class AuthTokenData(BaseModel):
+    """JSON:API resource object for auth tokens."""
+
+    type: Literal["auth-tokens"] = "auth-tokens"
+    id: str
+    attributes: AuthTokenAttributes
+
+
+class JsonApiErrorObject(BaseModel):
+    """Single error object inside a JSON:API error document."""
+
+    status: str
     title: str
-    status: int
-    detail: str
-    instance: str | None = None
+    detail: str | None = None
+
+
+# class ProblemDetail(BaseModel):
+#     """RFC 7807 Problem Details — standard error response body."""
+
+#     type: str = "about:blank"
+#     title: str
+#     status: int
+#     detail: str
+#     instance: str | None = None
+
+
+class JsonApiResponse(JSONResponse):
+    """Default response class for all JSON:API endpoints. Sets Content-Type to application/vnd.api+json."""
+
+    media_type = "application/vnd.api+json"
 
 
 class HealthResponse(BaseModel):
@@ -105,12 +131,6 @@ class AuthTokenResponse(BaseModel):
     user_id: str
     access_token: str
     refresh_token: str
-
-
-class AccessTokenResponse(BaseModel):
-    """New access token issued after a successful token refresh."""
-
-    access_token: str
 
 
 class VerifyCodeIn(SQLModel):

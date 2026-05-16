@@ -1,12 +1,21 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from src.services.products import ProductService
+from src.utils.jsonapi import JSONAPIDocument
 
-from .schemas import PaginatedResponse, PaginationParams, ProductFilters, ProductReadModel
+from .schemas import (
+    JsonApiResponse,
+    PaginationParams,
+    ProductFilters,
+    ProductReadModel,
+)
 
-products_router: APIRouter = APIRouter(prefix="/products", tags=["products"])
+# default_response_class sets Content-Type: application/vnd.api+json on every endpoint in this router without repeating it per method
+products_router: APIRouter = APIRouter(
+    prefix="/products", tags=["products"], default_response_class=JsonApiResponse
+)
 
 
 def get_product_service() -> ProductService:
@@ -16,16 +25,27 @@ def get_product_service() -> ProductService:
 @products_router.get("/filter-config")
 async def get_filter_config(
     service: Annotated[ProductService, Depends(get_product_service)],
-) -> list[dict]:
+) -> JSONAPIDocument[list[dict]]:
     """Return available filter options: categories and their valid sizes."""
-    return await service.get_filter_config()
+    return JSONAPIDocument(data=await service.get_filter_config())
 
 
 @products_router.get("")
 async def list_products(
+    request: Request,
     filters: Annotated[ProductFilters, Depends()],
     pagination: Annotated[PaginationParams, Depends()],
     service: Annotated[ProductService, Depends(get_product_service)],
-) -> PaginatedResponse[ProductReadModel]:
+) -> JSONAPIDocument[list[ProductReadModel]]:
     """Return a paginated, filtered list of products."""
-    return await service.list_products(filters, pagination.page, pagination.page_size)
+    items, total = await service.list_products(
+        filters, pagination.page, pagination.page_size
+    )
+    return JSONAPIDocument(
+        data=items,
+        links=JSONAPIDocument.build_pagination_links(
+            request,
+            pagination.page,
+            total_pages=(total + pagination.page_size - 1) // pagination.page_size,
+        ),
+    )

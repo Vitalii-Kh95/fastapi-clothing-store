@@ -6,12 +6,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
+from pydanja import danja_openapi
 
 from src.app.auth_router import auth_router
 
 # from src.app.checkout_router import checkout_router
 from src.app.products_router import products_router
-from src.app.schemas import HealthResponse, ProblemDetail
+from src.app.schemas import HealthResponse, JsonApiErrorObject
 
 # from src.dummy.routes import dummy_router
 
@@ -30,7 +31,7 @@ app = FastAPI(
         "url": "https://kholmukhamedov-vitalii.com",
         "email": "mew030995@gmail.com",
     },
-    servers=[{"url": "http://localhost:8000"}],
+
     openapi_tags=[
         {"name": "auth", "description": "Authentication and user management."},
         {"name": "products", "description": "Product catalogue and filters."},
@@ -43,83 +44,119 @@ app.include_router(router=auth_router)
 app.include_router(router=products_router)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:8000",
+        "http://127.0.0.1:8000",
+        "http://0.0.0.0:8000",
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 
-@app.get(
-    "/health",
-    tags=["health"],
-    status_code=200,
-    responses={200: {"content": {"application/health+json": {}}}},
-)
+@app.get("/health", tags=["health"], status_code=200)
 async def health() -> HealthResponse:
     """Return service liveness status."""
     return HealthResponse(status="pass")
 
 
-@app.exception_handler(RequestValidationError)
-async def validation_exception_handler(
-    request: Request, exc: RequestValidationError
-) -> JSONResponse:
-    return JSONResponse(
-        status_code=422,
-        content=ProblemDetail(
-            title="Unprocessable Entity",
-            status=422,
-            detail=str(exc.errors()),
-        ).model_dump(),
-    )
+# @app.exception_handler(RequestValidationError)
+# async def validation_exception_handler(
+#     request: Request, exc: RequestValidationError
+# ) -> JSONResponse:
+#     return JSONResponse(
+#         status_code=422,
+#         media_type="application/vnd.api+json",
+#         content=JsonApiErrors(
+#             errors=[
+#                 JsonApiErrorObject(
+#                     status="422", title="Unprocessable Entity", detail=str(exc.errors())
+#                 )
+#             ]
+#         ).model_dump(),
+#     )
 
 
-def custom_openapi():
-    if app.openapi_schema:
-        return app.openapi_schema
-    schema = get_openapi(
-        title=app.title,
-        version=app.version,
-        description=app.description,
-        contact=app.contact,
-        servers=app.servers,
-        tags=app.openapi_tags,
-        routes=app.routes,
-    )
-    components = schema.setdefault("components", {})
-    schemas = components.setdefault("schemas", {})
+# FastAPI doesn't support per-endpoint OpenAPI patches natively, so we post-process the
+# generated schema here to fix content types and inject schemas that aren't auto-discovered.
+# def custom_openapi():
+#     if app.openapi_schema:
+#         return app.openapi_schema
+#     schema = get_openapi(
+#         title=app.title,
+#         version=app.version,
+#         description=app.description,
+#         contact=app.contact,
+#         servers=app.servers,
+#         tags=app.openapi_tags,
+#         routes=app.routes,
+#     )
+#     components = schema.setdefault("components", {})
+#     schemas = components.setdefault("schemas", {})
 
-    schemas.pop("HTTPValidationError", None)
-    schemas.pop("ValidationError", None)
-    schemas["ProblemDetail"] = ProblemDetail.model_json_schema()
+#     # FastAPI auto-generates these for its default 422 shape; replace with JsonApiErrors
+#     schemas.pop("HTTPValidationError", None)
+#     schemas.pop("ValidationError", None)
+#     # JsonApiErrors isn't used as a return type so FastAPI won't include it automatically;
+#     # model_json_schema() puts JsonApiErrorObject in $defs with local refs — lift both into components so pydanja can resolve them
+#     error_schema = JsonApiErrors.model_json_schema()
+#     schemas["JsonApiErrorObject"] = error_schema.pop("$defs")["JsonApiErrorObject"]
+#     error_schema["properties"]["errors"]["items"] = {
+#         "$ref": "#/components/schemas/JsonApiErrorObject"
+#     }
+#     schemas["JsonApiErrors"] = error_schema
 
-    problem_detail_ref = {"$ref": "#/components/schemas/ProblemDetail"}
-    for path_key, path in schema.get("paths", {}).items():
-        for operation in path.values():
-            if not isinstance(operation, dict):
-                continue
-            if "422" in operation.get("responses", {}):
-                operation["responses"]["422"] = {
-                    "description": "Validation Error",
-                    "content": {
-                        "application/problem+json": {"schema": problem_detail_ref}
-                    },
-                }
-            if path_key == "/health":
-                for response in operation.get("responses", {}).values():
-                    content = response.get("content", {})
-                    if (
-                        "application/json" in content
-                        and "application/health+json" in content
-                    ):
-                        content["application/health+json"] = content.pop(
-                            "application/json"
-                        )
-    app.openapi_schema = schema
-    return schema
+#     jsonapi_errors_ref = {"$ref": "#/components/schemas/JsonApiErrors"}
+#     jsonapi_content = {"application/vnd.api+json": {"schema": jsonapi_errors_ref}}
+#     # JSON:API requires these error responses on every operation; inject them globally to avoid per-endpoint repetition
+#     global_error_responses = {
+#         "400": {"description": "Bad Request", "content": jsonapi_content},
+#         "403": {"description": "Forbidden", "content": jsonapi_content},
+#         "406": {"description": "Not Acceptable", "content": jsonapi_content},
+#     }
+#     # 409/415 only apply to operations that accept a request body (POST/PATCH/PUT)
+#     request_body_error_responses = {
+#         "409": {"description": "Conflict", "content": jsonapi_content},
+#         "415": {"description": "Unsupported Media Type", "content": jsonapi_content},
+#     }
+#     for _, path in schema.get("paths", {}).items():
+#         for method, operation in path.items():
+#             if not isinstance(operation, dict):
+#                 continue
+#             responses = operation.setdefault("responses", {})
+#             # FastAPI uses application/json for request bodies and responses; rename to application/vnd.api+json
+#             request_body = operation.get("requestBody", {})
+#             content = request_body.get("content", {})
+#             if "application/json" in content:
+#                 content["application/vnd.api+json"] = content.pop("application/json")
+#             # Replace FastAPI's default 422 schema with JsonApiErrors
+#             if "422" in responses:
+#                 responses["422"] = {
+#                     "description": "Validation Error",
+#                     "content": jsonapi_content,
+#                 }
+#             for code, response in global_error_responses.items():
+#                 responses.setdefault(code, response)
+#             if method.upper() in ("POST", "PATCH", "PUT"):
+#                 for code, response in request_body_error_responses.items():
+#                     responses.setdefault(code, response)
+#             # Rename application/json success responses to application/vnd.api+json
+#             for response in responses.values():
+#                 resp_content = response.get("content", {})
+#                 if "application/json" in resp_content:
+#                     resp_content["application/vnd.api+json"] = resp_content.pop(
+#                         "application/json"
+#                     )
+#     # Flatten and rename pydanja's verbose generated type names (e.g. DANJAResource_UserProfilePublic_ → UserProfilePublic)
+#     schema = danja_openapi(schema)
+
+#     app.openapi_schema = schema
+#     return schema
 
 
-app.openapi = custom_openapi  # type: ignore[method-assign]
+# Override FastAPI's built-in openapi() so our patched version is served at /openapi.json
+# app.openapi = custom_openapi  # type: ignore[method-assign]
 
 
 # @app.post("/create-checkout-session")
