@@ -18,6 +18,7 @@ from src.models.products import (
     ProductTag,
     SizeCategory,
 )
+from src.utils.jsonapi import ResourceObject
 
 from ..database import DEFAULT_SESSION_FACTORY
 
@@ -32,9 +33,11 @@ class ProductRepository(Protocol):
         filters: ProductFilters,
         limit: int,
         offset: int,
-    ) -> tuple[list[ProductReadModel], int]: ...
+    ) -> tuple[list[ResourceObject[ProductReadModel]], int]: ...
 
-    async def get_by_id(self, product_id: UUID) -> ProductReadModel | None: ...
+    async def get_by_id(
+        self, product_id: UUID
+    ) -> ResourceObject[ProductReadModel] | None: ...
 
     async def get_filter_config(self) -> list[dict]: ...
 
@@ -80,9 +83,7 @@ class SQLProductRepository:
                 func.avg(col(ProductReview.rating)).label("avg_rating"),
             )
             .join(ProductItem, col(ProductItem.product_id) == col(Product.id))
-            .outerjoin(
-                ProductReview, col(ProductReview.product_id) == col(Product.id)
-            )
+            .outerjoin(ProductReview, col(ProductReview.product_id) == col(Product.id))
             .group_by(col(Product.id), col(Product.slug), col(Product.name))
         )
 
@@ -109,9 +110,7 @@ class SQLProductRepository:
         if filters.colors:
             color_subq = (
                 select(col(ProductItem.product_id))
-                .join(
-                    ProductColor, col(ProductColor.id) == col(ProductItem.color_id)
-                )
+                .join(ProductColor, col(ProductColor.id) == col(ProductItem.color_id))
                 .where(col(ProductColor.color_name).in_(filters.colors))
             )
             stmt = stmt.where(col(Product.id).in_(color_subq))
@@ -154,9 +153,7 @@ class SQLProductRepository:
                     ProductProductTag,
                     col(ProductProductTag.product_id) == col(Product.id),
                 )
-                .join(
-                    ProductTag, col(ProductTag.id) == col(ProductProductTag.tag_id)
-                )
+                .join(ProductTag, col(ProductTag.id) == col(ProductProductTag.tag_id))
                 .where(col(ProductTag.name).in_(filters.tags))
             )
             stmt = stmt.where(col(Product.id).in_(tag_subq))
@@ -168,14 +165,12 @@ class SQLProductRepository:
         filters: ProductFilters,
         limit: int,
         offset: int,
-    ) -> tuple[list[ProductReadModel], int]:
+    ):
         async with self.session_factory() as session:
             stmt = self._build_filtered_query(filters)
 
             total: int = (
-                await session.exec(
-                    select(func.count()).select_from(stmt.subquery())
-                )
+                await session.exec(select(func.count()).select_from(stmt.subquery()))
             ).one()
 
             rows = (await session.exec(stmt.limit(limit).offset(offset))).all()
@@ -218,12 +213,15 @@ class SQLProductRepository:
 
             return list(categories.values())
 
-    async def get_by_id(self, product_id: UUID) -> ProductReadModel | None:
+    async def get_by_id(
+        self, product_id: UUID
+    ) -> ResourceObject[ProductReadModel] | None:
         raise NotImplementedError
 
 
-def _row_to_model(row) -> ProductReadModel:
+def _row_to_model(row):
     return ProductReadModel(
+        id=row.id,
         slug=row.slug,
         name=row.name,
         thumbnail=row.thumbnail,

@@ -69,7 +69,7 @@ class PaginationParams:
         self.page_size = page_size
 
 
-class ProductReadModel(BaseModel):
+class ProductAttributes(BaseModel):
     """Product as returned by the list endpoint. Contains only what a product card needs — slug for navigation, one thumbnail, prices for display, rating."""
 
     slug: str
@@ -78,6 +78,10 @@ class ProductReadModel(BaseModel):
     min_price: int
     original_price: int | None
     avg_rating: float | None
+
+
+class ProductReadModel(ProductAttributes):  # extends with id
+    id: UUID
 
 
 class AuthTokenAttributes(BaseModel):

@@ -6,13 +6,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
-from pydanja import danja_openapi
 
 from src.app.auth_router import auth_router
 
 # from src.app.checkout_router import checkout_router
 from src.app.products_router import products_router
 from src.app.schemas import HealthResponse, JsonApiErrorObject
+from src.utils.jsonapi import ErrorDocument
 
 # from src.dummy.routes import dummy_router
 
@@ -31,11 +31,13 @@ app = FastAPI(
         "url": "https://kholmukhamedov-vitalii.com",
         "email": "mew030995@gmail.com",
     },
-
+    servers=[
+        {"url": "http://localhost:8000", "description": "Local development server"}
+    ],
     openapi_tags=[
         {"name": "auth", "description": "Authentication and user management."},
         {"name": "products", "description": "Product catalogue and filters."},
-        {"name": "health", "description": "Service liveness check."},
+        # {"name": "health", "description": "Service liveness check."},
     ],
 )
 # app.include_router(dummy_router)
@@ -55,10 +57,10 @@ app.add_middleware(
 )
 
 
-@app.get("/health", tags=["health"], status_code=200)
-async def health() -> HealthResponse:
-    """Return service liveness status."""
-    return HealthResponse(status="pass")
+# @app.get("/health", tags=["health"], status_code=200)
+# async def health() -> HealthResponse:
+#     """Return service liveness status."""
+#     return HealthResponse(status="pass")
 
 
 # @app.exception_handler(RequestValidationError)
@@ -157,6 +159,92 @@ async def health() -> HealthResponse:
 
 # Override FastAPI's built-in openapi() so our patched version is served at /openapi.json
 # app.openapi = custom_openapi  # type: ignore[method-assign]
+
+
+def custom_openapi():
+    # return cached schema on subsequent calls — generation only happens once
+    if app.openapi_schema:
+        return app.openapi_schema
+
+    # let FastAPI generate its default schema first, then we patch it
+    schema = get_openapi(
+        title=app.title,
+        version=app.version,
+        description=app.description,
+        contact=app.contact,
+        servers=app.servers,
+        tags=app.openapi_tags,
+        routes=app.routes,
+    )
+
+    # inject ErrorDocument into components so error responses can $ref it
+    components = schema.setdefault("components", {})
+    comp_schemas = components.setdefault("schemas", {})
+    error_schema = ErrorDocument.model_json_schema()
+    # $defs are local by default — lift them into components so refs resolve globally
+    for name, definition in error_schema.pop("$defs", {}).items():
+        comp_schemas[name] = definition
+    comp_schemas["ErrorDocument"] = error_schema
+    # FastAPI auto-generates these for its default 422 shape — they violate JSON:API top-level rules
+    comp_schemas.pop("HTTPValidationError", None)
+    comp_schemas.pop("ValidationError", None)
+
+    error_content = {
+        "application/vnd.api+json": {
+            "schema": {"$ref": "#/components/schemas/ErrorDocument"}
+        }
+    }
+
+    # JSON:API requires these on every operation
+    global_errors = {
+        "400": {"description": "Bad Request", "content": error_content},
+        "403": {"description": "Forbidden", "content": error_content},
+        "406": {"description": "Not Acceptable", "content": error_content},
+    }
+    # 409/415 only apply to operations that accept a request body
+    mutation_errors = {
+        "409": {"description": "Conflict", "content": error_content},
+        "415": {"description": "Unsupported Media Type", "content": error_content},
+    }
+
+    # walk every path → every HTTP method → rename application/json to application/vnd.api+json
+    for path in schema.get("paths", {}).values():
+        for method, operation in path.items():
+            if not isinstance(operation, dict):
+                continue
+
+            # request body content type
+            content = operation.get("requestBody", {}).get("content", {})
+            if "application/json" in content:
+                content["application/vnd.api+json"] = content.pop("application/json")
+
+            responses = operation.setdefault("responses", {})
+
+            # replace FastAPI's default 422 shape with ErrorDocument
+            if "422" in responses:
+                responses["422"] = {"description": "Validation Error", "content": error_content}
+
+            # response content types (one per status code)
+            for response in responses.values():
+                resp_content = response.get("content", {})
+                if "application/json" in resp_content:
+                    resp_content["application/vnd.api+json"] = resp_content.pop(
+                        "application/json"
+                    )
+
+            # setdefault so we never overwrite responses a route already documents explicitly
+            for code, response in global_errors.items():
+                responses.setdefault(code, response)
+            if method.upper() in ("POST", "PATCH", "PUT"):
+                for code, response in mutation_errors.items():
+                    responses.setdefault(code, response)
+
+    app.openapi_schema = schema
+    return schema
+
+
+# replace FastAPI's default openapi() so /openapi.json and /docs serve our patched version
+app.openapi = custom_openapi  # type: ignore[method-assign]
 
 
 # @app.post("/create-checkout-session")

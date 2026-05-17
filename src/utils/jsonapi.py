@@ -3,7 +3,6 @@ from typing import Generic, TypeVar
 from fastapi import Request
 from pydantic import BaseModel, ConfigDict, Field
 
-
 T = TypeVar("T")
 
 
@@ -35,10 +34,39 @@ class LinksObject(BaseModel):
     next: str | None = None
 
 
-class JSONAPIDocument(BaseModel, Generic[T]):
-    """Single-resource or collection success response."""
+class ResourceObject(BaseModel, Generic[T]):
+    """JSON:API resource object. id is always a string, type is the resource name."""
 
-    data: T
+    id: str
+    type: str
+    attributes: T
+
+
+class ResourceInput(BaseModel, Generic[T]):
+    """Request resource object — id optional (client may omit on creation/actions)."""
+
+    type: str
+    id: str | None = None
+    attributes: T
+
+
+class InputDocument(BaseModel, Generic[T]):
+    """Request body — wraps payload in ResourceInput automatically."""
+
+    data: ResourceInput[T]
+
+
+class ResourceDocument(BaseModel, Generic[T]):
+    """Single resource response."""
+
+    data: ResourceObject[T]
+    links: LinksObject | None = None
+
+
+class CollectionDocument(BaseModel, Generic[T]):
+    """Collection response."""
+
+    data: list[ResourceObject[T]]
     links: LinksObject | None = None
 
     @staticmethod
@@ -55,3 +83,10 @@ class JSONAPIDocument(BaseModel, Generic[T]):
             prev=url_for_page(page - 1) if page > 1 else None,
             next=url_for_page(page + 1) if page < total_pages else None,
         )
+
+
+class JSONAPIDocument(BaseModel, Generic[T]):
+    """Single-resource or collection success response."""
+
+    data: ResourceObject[T] | list[ResourceObject[T]]
+    links: LinksObject | None = None

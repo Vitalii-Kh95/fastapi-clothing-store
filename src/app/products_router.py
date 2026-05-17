@@ -3,11 +3,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from src.services.products import ProductService
-from src.utils.jsonapi import JSONAPIDocument
+from src.utils.jsonapi import CollectionDocument, JSONAPIDocument, ResourceObject
 
 from .schemas import (
     JsonApiResponse,
     PaginationParams,
+    ProductAttributes,
     ProductFilters,
     ProductReadModel,
 )
@@ -36,14 +37,21 @@ async def list_products(
     filters: Annotated[ProductFilters, Depends()],
     pagination: Annotated[PaginationParams, Depends()],
     service: Annotated[ProductService, Depends(get_product_service)],
-) -> JSONAPIDocument[list[ProductReadModel]]:
+) -> CollectionDocument[ProductAttributes]:
     """Return a paginated, filtered list of products."""
     items, total = await service.list_products(
         filters, pagination.page, pagination.page_size
     )
-    return JSONAPIDocument(
-        data=items,
-        links=JSONAPIDocument.build_pagination_links(
+    return CollectionDocument(
+        data=[
+            ResourceObject(
+                id=str(p.id),
+                type="products",
+                attributes=ProductAttributes.model_validate(p),
+            )
+            for p in items
+        ],
+        links=CollectionDocument.build_pagination_links(
             request,
             pagination.page,
             total_pages=(total + pagination.page_size - 1) // pagination.page_size,

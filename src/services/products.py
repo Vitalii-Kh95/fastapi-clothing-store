@@ -30,7 +30,7 @@ class ProductService:
         )
         return items, total
 
-    async def get_product(self, product_id: UUID) -> ProductReadModel | None:
+    async def get_product(self, product_id: UUID):
         return await self.repo.get_by_id(product_id)
 
     async def get_filter_config(self) -> list[dict]:
