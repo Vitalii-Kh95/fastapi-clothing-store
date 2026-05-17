@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+import json
+
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 
@@ -182,9 +184,29 @@ def custom_openapi():
     comp_schemas = components.setdefault("schemas", {})
     error_schema = ErrorDocument.model_json_schema()
     # $defs are local by default — lift them into components so refs resolve globally
+    # apply ref rewriting to every definition too, not just the top-level schema (nested models reference each other via #/$defs/)
+    raw = json.dumps(error_schema).replace("#/$defs/", "#/components/schemas/")
+    error_schema = json.loads(raw)
     for name, definition in error_schema.pop("$defs", {}).items():
         comp_schemas[name] = definition
     comp_schemas["ErrorDocument"] = error_schema
+    # JSON:API spec requires ErrorSource properties to be plain strings (not nullable unions)
+    # and at least one of pointer/parameter must be present — Pydantic generates anyOf[string,null] which the linter rejects
+    if "ErrorSource" in comp_schemas:
+        comp_schemas["ErrorSource"]["properties"] = {
+            "pointer": {"type": "string"},
+            "parameter": {"type": "string"},
+            "header": {"type": "string"},
+        }
+        comp_schemas["ErrorSource"]["anyOf"] = [
+            {"required": ["pointer"]},
+            {"required": ["parameter"]},
+        ]
+    # ErrorObject.source is anyOf[ref, null] because of str | None — strip the union, keep the plain $ref
+    if "ErrorObject" in comp_schemas:
+        source_prop = comp_schemas["ErrorObject"].get("properties", {}).get("source")
+        if source_prop:
+            comp_schemas["ErrorObject"]["properties"]["source"] = {"$ref": "#/components/schemas/ErrorSource"}
     # FastAPI auto-generates these for its default 422 shape — they violate JSON:API top-level rules
     comp_schemas.pop("HTTPValidationError", None)
     comp_schemas.pop("ValidationError", None)

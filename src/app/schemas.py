@@ -69,6 +69,21 @@ class PaginationParams:
         self.page_size = page_size
 
 
+class FilterCategory(BaseModel):
+    """One category entry in the filter config, with its valid sizes."""
+
+    id: UUID
+    name: str
+    size_category_id: UUID
+    sizes: list[str]
+
+
+class FilterConfig(BaseModel):
+    """Filter config returned by /filter-config. Grouped by category."""
+
+    categories: list[FilterCategory]
+
+
 class ProductAttributes(BaseModel):
     """Product as returned by the list endpoint. Contains only what a product card needs — slug for navigation, one thumbnail, prices for display, rating."""
 
@@ -195,7 +210,6 @@ class UserProfileUpdate(SQLModel):
 class UserProfilePublic(UserProfileBase):
     """User profile as returned to the client. Used as response model on GET /users and GET /me."""
 
-    id: uuid.UUID
     email: EmailStr | None
     phone_number: str
     sign_up_date: datetime

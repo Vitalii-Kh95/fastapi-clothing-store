@@ -3,9 +3,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request
 
 from src.services.products import ProductService
-from src.utils.jsonapi import CollectionDocument, JSONAPIDocument, ResourceObject
+from src.utils.jsonapi import CollectionDocument, MetaDocument, ResourceObject
 
 from .schemas import (
+    FilterConfig,
     JsonApiResponse,
     PaginationParams,
     ProductAttributes,
@@ -26,9 +27,10 @@ def get_product_service() -> ProductService:
 @products_router.get("/filter-config")
 async def get_filter_config(
     service: Annotated[ProductService, Depends(get_product_service)],
-) -> JSONAPIDocument[list[dict]]:
+) -> MetaDocument[FilterConfig]:
     """Return available filter options: categories and their valid sizes."""
-    return JSONAPIDocument(data=await service.get_filter_config())
+    categories = await service.get_filter_config()
+    return MetaDocument(meta=FilterConfig(categories=categories))
 
 
 @products_router.get("")

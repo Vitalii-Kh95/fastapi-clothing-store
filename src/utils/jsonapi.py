@@ -6,10 +6,21 @@ from pydantic import BaseModel, ConfigDict, Field
 T = TypeVar("T")
 
 
+class ErrorSource(BaseModel):
+    """Points to the part of the request that caused the error."""
+
+    pointer: str | None = None
+    parameter: str | None = None
+    header: str | None = None
+
+
 class ErrorObject(BaseModel):
+    """Single error entry. source is required for 409 conflicts to explain what clashed."""
+
     status: str
     title: str
     detail: str | None = None
+    source: ErrorSource | None = None
 
 
 class ErrorDocument(BaseModel):
