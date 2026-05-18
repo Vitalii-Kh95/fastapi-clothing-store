@@ -146,6 +146,9 @@ class SQLProductRepository:
                 func.avg(col(ProductReview.rating)) >= filters.min_rating
             )
 
+        if filters.has_review:
+            stmt = stmt.having(func.avg(col(ProductReview.rating)).is_not(None))
+
         if filters.tags:
             tag_subq = (
                 select(col(Product.id))

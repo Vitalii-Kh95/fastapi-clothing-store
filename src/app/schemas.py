@@ -42,6 +42,7 @@ class ProductFilters:
         min_rating: float | None = None,
         tag: list[str] = _MULTI,
         discount: bool | None = None,
+        has_review: bool | None = None,
     ):
         self.name = name
         self.category_ids = category_id
@@ -55,6 +56,7 @@ class ProductFilters:
         self.min_rating = min_rating
         self.tags = tag
         self.discount = discount
+        self.has_review = has_review
 
 
 class PaginationParams:

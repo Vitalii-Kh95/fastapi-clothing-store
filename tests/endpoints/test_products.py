@@ -296,6 +296,27 @@ async def test_filter_by_multiple_tags_returns_any_match(client, session_factory
     assert {d["name"] for d in data} == {"Summer Dress", "Sale Jacket"}
 
 
+async def test_filter_has_review_excludes_products_without_reviews(
+    client, session_factory
+):
+    reviewed = await make_product(session_factory, name="Reviewed")
+    await make_product(session_factory, name="No Reviews")
+    assert reviewed.id is not None
+    await add_review(session_factory, reviewed.id, rating=4)
+    body = (await client.get("/products?has_review=true")).json()
+    names = {item["attributes"]["name"] for item in body["data"]}
+    assert names == {"Reviewed"}
+
+
+async def test_no_has_review_filter_returns_all(client, session_factory):
+    reviewed = await make_product(session_factory, name="Reviewed")
+    await make_product(session_factory, name="No Reviews")
+    assert reviewed.id is not None
+    await add_review(session_factory, reviewed.id, rating=4)
+    body = (await client.get("/products")).json()
+    assert len(body["data"]) == 2
+
+
 # ── Tests: pagination ─────────────────────────────────────────────────────────
 
 
