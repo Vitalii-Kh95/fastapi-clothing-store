@@ -19,3 +19,5 @@ database.db
 dbml/
 /models.py
 static/
+*.json
+*.jsonl
