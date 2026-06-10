@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from src.app.schemas import ProductFilters, ProductReadModel
+from src.app.schemas import ProductFilters
 from src.services.products_repo import ProductRepository, SQLProductRepository
 
 from ..database import DEFAULT_SESSION_FACTORY

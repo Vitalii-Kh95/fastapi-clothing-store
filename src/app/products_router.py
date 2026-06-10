@@ -9,9 +9,8 @@ from .schemas import (
     FilterConfig,
     JsonApiResponse,
     PaginationParams,
-    ProductAttributes,
+    ProductCardAttributes,
     ProductFilters,
-    ProductReadModel,
 )
 
 # default_response_class sets Content-Type: application/vnd.api+json on every endpoint in this router without repeating it per method
@@ -39,7 +38,7 @@ async def list_products(
     filters: Annotated[ProductFilters, Depends()],
     pagination: Annotated[PaginationParams, Depends()],
     service: Annotated[ProductService, Depends(get_product_service)],
-) -> CollectionDocument[ProductAttributes]:
+) -> CollectionDocument[ProductCardAttributes]:
     """Return a paginated, filtered list of products."""
     items, total = await service.list_products(
         filters, pagination.page, pagination.page_size
@@ -49,7 +48,7 @@ async def list_products(
             ResourceObject(
                 id=str(p.id),
                 type="products",
-                attributes=ProductAttributes.model_validate(p),
+                attributes=ProductCardAttributes.model_validate(p),
             )
             for p in items
         ],

@@ -87,6 +87,23 @@ class FilterConfig(BaseModel):
 
 
 class ProductAttributes(BaseModel):
+    """Full product details as returned by GET /products/{id}. Contains all info needed for the product details page, including all images and available sizes/colors."""
+
+    slug: str
+    name: str
+    description: str
+    thumbnail: str | None
+    min_price: int
+    original_price: int | None
+    avg_rating: float | None
+    category_id: UUID
+    brand_id: UUID
+    available_colors: list[str]
+    available_sizes: list[str]
+    images: list[str]
+
+
+class ProductCardAttributes(BaseModel):
     """Product as returned by the list endpoint. Contains only what a product card needs — slug for navigation, one thumbnail, prices for display, rating."""
 
     slug: str
@@ -97,7 +114,7 @@ class ProductAttributes(BaseModel):
     avg_rating: float | None
 
 
-class ProductReadModel(ProductAttributes):  # extends with id
+class ProductCardAttributesPlusId(ProductCardAttributes):  # extends with id
     id: UUID
 
 
@@ -315,5 +332,6 @@ class ProductReviewPublic(ProductReviewBase):
 
     id: uuid.UUID
     created_at: datetime
+    is_verified: bool
     user_profile_id: uuid.UUID
     product_id: uuid.UUID

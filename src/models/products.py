@@ -18,6 +18,7 @@ class ProductReview(ProductReviewBase, table=True):
     __tablename__ = "products_reviews"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     created_at: datetime
+    is_verified: bool = Field(default=False)
     user_profile_id: uuid.UUID = Field(foreign_key="user_profiles.id")
     product_id: uuid.UUID = Field(foreign_key="products.id")
 
@@ -57,6 +58,7 @@ class Product(SQLModel, table=True):
     brand_id: uuid.UUID = Field(foreign_key="brands.id")
 
     product_items: list["ProductItem"] = Relationship(back_populates="product")
+    product_images: list["ProductImage"] = Relationship(back_populates="product")
     reviews: list["ProductReview"] = Relationship(back_populates="product")
     tags: list["ProductTag"] = Relationship(
         back_populates="products", link_model=ProductProductTag
@@ -127,17 +129,23 @@ class ProductColor(SQLModel, table=True):
     sort_order: int
 
     product_items: list["ProductItem"] = Relationship(back_populates="color")
+    product_images: list["ProductImage"] = Relationship(back_populates="color")
 
 
 # ProductImage
 class ProductImage(SQLModel, table=True):
+    """One image for a specific product colour variant. is_primary marks the card thumbnail."""
+
     __tablename__ = "product_images"  # type: ignore
     id: uuid.UUID | None = Field(default_factory=uuid.uuid4, primary_key=True)
     image_path: str
     sort_order: int
-    product_item_id: uuid.UUID = Field(foreign_key="product_items.id")
+    is_primary: bool = Field(default=False)
+    product_id: uuid.UUID = Field(foreign_key="products.id")
+    color_id: uuid.UUID = Field(foreign_key="product_colors.id")
 
-    product_item: "ProductItem" = Relationship(back_populates="product_images")
+    product: "Product" = Relationship(back_populates="product_images")
+    color: "ProductColor" = Relationship(back_populates="product_images")
 
 
 # Supplier
@@ -173,7 +181,6 @@ class ProductItem(SQLModel, table=True):
     sku: str
     version: int = Field(default=0)
 
-    product_images: list["ProductImage"] = Relationship(back_populates="product_item")
     product: "Product" = Relationship(back_populates="product_items")
     color: "ProductColor" = Relationship(back_populates="product_items")
     size: "ProductSize" = Relationship(back_populates="product_items")

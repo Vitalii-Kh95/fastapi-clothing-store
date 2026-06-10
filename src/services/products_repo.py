@@ -5,7 +5,7 @@ from sqlalchemy import func
 from sqlmodel import col, select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from src.app.schemas import ProductFilters, ProductReadModel
+from src.app.schemas import ProductCardAttributesPlusId, ProductFilters
 from src.models.products import (
     Product,
     ProductCategory,
@@ -33,11 +33,11 @@ class ProductRepository(Protocol):
         filters: ProductFilters,
         limit: int,
         offset: int,
-    ) -> tuple[list[ResourceObject[ProductReadModel]], int]: ...
+    ) -> tuple[list[ResourceObject[ProductCardAttributesPlusId]], int]: ...
 
     async def get_by_id(
         self, product_id: UUID
-    ) -> ResourceObject[ProductReadModel] | None: ...
+    ) -> ResourceObject[ProductCardAttributesPlusId] | None: ...
 
     async def get_filter_config(self) -> list[dict]: ...
 
@@ -50,18 +50,18 @@ class SQLProductRepository:
         self.session_factory = session_factory
 
     def _build_filtered_query(self, filters: ProductFilters):
-        thumbnail_subq = (
-            select(col(ProductImage.image_path))
-            .join(
-                ProductItem,
-                col(ProductItem.id) == col(ProductImage.product_item_id),
-            )
-            .where(col(ProductItem.product_id) == col(Product.id))
-            .order_by(col(ProductImage.sort_order))
-            .limit(1)
-            .correlate(Product)
-            .scalar_subquery()
-        )
+        # thumbnail_subq = (
+        #     select(col(ProductImage.image_path))
+        #     .join(
+        #         ProductItem,
+        #         col(ProductItem.id) == col(ProductImage.product_item_id),
+        #     )
+        #     .where(col(ProductItem.product_id) == col(Product.id))
+        #     .order_by(col(ProductImage.sort_order))
+        #     .limit(1)
+        #     .correlate(Product)
+        #     .scalar_subquery()
+        # )
 
         original_price_subq = (
             select(col(ProductItem.original_price))
@@ -77,14 +77,25 @@ class SQLProductRepository:
                 col(Product.id),
                 col(Product.slug),
                 col(Product.name),
-                thumbnail_subq.label("thumbnail"),
+                col(ProductImage.image_path).label("thumbnail"),
+                # thumbnail_subq.label("thumbnail"),
                 func.min(col(ProductItem.sale_price)).label("min_price"),
                 original_price_subq.label("original_price"),
                 func.avg(col(ProductReview.rating)).label("avg_rating"),
             )
+            .join(
+                ProductImage,
+                (col(ProductImage.product_id) == col(Product.id))
+                & (col(ProductImage.is_primary) == True),
+            )
             .join(ProductItem, col(ProductItem.product_id) == col(Product.id))
             .outerjoin(ProductReview, col(ProductReview.product_id) == col(Product.id))
-            .group_by(col(Product.id), col(Product.slug), col(Product.name))
+            .group_by(
+                col(Product.id),
+                col(Product.slug),
+                col(Product.name),
+                col(ProductImage.image_path),
+            )
         )
 
         if filters.name:
@@ -218,12 +229,12 @@ class SQLProductRepository:
 
     async def get_by_id(
         self, product_id: UUID
-    ) -> ResourceObject[ProductReadModel] | None:
+    ) -> ResourceObject[ProductCardAttributesPlusId] | None:
         raise NotImplementedError
 
 
 def _row_to_model(row):
-    return ProductReadModel(
+    return ProductCardAttributesPlusId(
         id=row.id,
         slug=row.slug,
         name=row.name,

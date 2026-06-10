@@ -18,3 +18,4 @@ database.db
 # other
 dbml/
 /models.py
+static/
